@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "PC Closer",
+  "version": "0.2.0",
+  "identifier": "com.pccloser.timer",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "PC Closer",
+        "width": 480,
+        "height": 760,
+        "minWidth": 360,
+        "minHeight": 220,
+        "resizable": false,
+        "fullscreen": false,
+        "decorations": false,
+        "transparent": true,
+        "center": true,
+        "shadow": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Utility",
+    "shortDescription": "Modern güç zamanlayıcısı",
+    "longDescription": "Bilgisayarınızı belirlediğiniz sürede kapatın, yeniden başlatın veya uykuya alın."
+  }
+}

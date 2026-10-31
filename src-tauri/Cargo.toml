@@ -1,0 +1,20 @@
+[package]
+name = "pc-closer-timer"
+version = "0.2.0"
+description = "Modern cross-platform power scheduler"
+authors = ["PC Closer"]
+edition = "2021"
+
+[lib]
+name = "pc_closer_timer_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+dbus = { version = "0.9", features = ["vendored"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = ["tray-icon"] }
+
