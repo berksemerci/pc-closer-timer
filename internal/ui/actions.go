@@ -90,18 +90,18 @@ func (t *actionTile) CreateRenderer() fyne.WidgetRenderer {
 	background := canvas.NewRectangle(surface)
 	background.CornerRadius = 16
 	background.StrokeWidth = 1
-	background.SetMinSize(fyne.NewSize(252, 66))
+	background.SetMinSize(fyne.NewSize(252, 60))
 	chipColor := tinted(t.option.tone, 30)
 	chip := canvas.NewRectangle(chipColor)
 	chip.CornerRadius = 9
-	chip.SetMinSize(fyne.NewSize(34, 34))
+	chip.SetMinSize(fyne.NewSquareSize(32))
 	icon := actionGlyph(t.option, chipColor)
 	badge := container.NewStack(chip, container.NewCenter(icon))
 	marker := canvas.NewRectangle(color.Transparent)
 	marker.CornerRadius = 6
 	marker.StrokeWidth = 1
 	marker.SetMinSize(fyne.NewSize(12, 12))
-	labels := container.NewVBox(textLine(t.option.title, 15, ink, true), textLine(t.option.detail, 12, muted, false))
+	labels := container.NewVBox(textLine(t.option.title, sizeCardTitle, ink, true), textLine(t.option.detail, 12, muted, false))
 	content := container.NewBorder(nil, nil, container.NewCenter(badge), container.NewCenter(marker),
 		labels)
 	stack := container.NewStack(background, inset(content, 8, 12))

@@ -45,3 +45,37 @@ func TestFormatDuration(t *testing.T) {
 		t.Fatalf("formatDuration = %q", got)
 	}
 }
+
+func TestViewsFitShorterWindows(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Settings().SetTheme(Theme())
+	d := New(app, nil)
+	assertFits := func(name string, window fyne.Window, width, height float32) {
+		t.Helper()
+		minimum := window.Content().MinSize()
+		if minimum.Width > width || minimum.Height > height {
+			t.Errorf("%s requires %v, window is %v", name, minimum, fyne.NewSize(width, height))
+		}
+	}
+
+	assertFits("delay mode", d.window, fullWidth, fullHeight)
+	d.mode = timer.ModeClock
+	d.durationBox.Hide()
+	d.clockBox.Show()
+	d.refreshEstimate()
+	d.showError("Enter a local time in HH:MM format.")
+	assertFits("clock-time mode with validation error", d.window, fullWidth, fullHeight)
+
+	snapshot := timer.Snapshot{
+		Action: timer.ActionShutdown, Phase: timer.PhaseWarning,
+		Remaining: 9 * time.Second, Initial: time.Minute, Target: time.Now().Add(9 * time.Second),
+	}
+	d.buildCompact()
+	d.refresh(snapshot)
+	assertFits("final warning", d.window, fullWidth, fullHeight)
+	assertFits("compact warning", d.compactWindow, compactWidth, compactHeight)
+
+	d.refresh(timer.Snapshot{Phase: timer.PhaseIdle, Error: "Native power actions are disabled."})
+	assertFits("compact error", d.compactWindow, compactWidth, compactHeight)
+}

@@ -12,6 +12,17 @@ import (
 	"github.com/berksemerci/pc-closer-timer/assets"
 )
 
+const (
+	sizeCaption     float32 = 11
+	sizeBody        float32 = 13
+	sizeCardTitle   float32 = 14
+	sizeSection     float32 = 21
+	sizeHeading     float32 = 28
+	sizeNumeric     float32 = 23
+	sizeCountdown   float32 = 40
+	sizeWidgetClock float32 = 32
+)
+
 var (
 	ink     = color.NRGBA{R: 240, G: 245, B: 243, A: 255}
 	muted   = color.NRGBA{R: 165, G: 182, B: 184, A: 255}
@@ -68,17 +79,19 @@ type numericTheme struct{ fyne.Theme }
 
 func (t numericTheme) Size(name fyne.ThemeSizeName) float32 {
 	if name == theme.SizeNameText {
-		return 26
+		return sizeNumeric
 	}
 	return t.Theme.Size(name)
 }
 
 func (t desktopTheme) Size(name fyne.ThemeSizeName) float32 {
 	switch name {
+	case theme.SizeNameText:
+		return sizeBody
 	case theme.SizeNameButtonRadius, theme.SizeNameInputRadius:
 		return 10
 	case theme.SizeNamePadding:
-		return 8
+		return 6
 	default:
 		return t.Theme.Size(name)
 	}

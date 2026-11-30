@@ -21,9 +21,9 @@ import (
 
 const (
 	fullWidth     = 780
-	fullHeight    = 520
+	fullHeight    = 460
 	compactWidth  = 360
-	compactHeight = 220
+	compactHeight = 196
 )
 
 type Desktop struct {
@@ -90,14 +90,14 @@ func (d *Desktop) Close() {
 }
 
 func (d *Desktop) build() {
-	logo := brandLogo(28)
-	brand := container.NewHBox(logo, container.NewCenter(textLine("PC Closer", 16, ink, true)))
+	logo := brandLogo(26)
+	brand := container.NewHBox(logo, container.NewCenter(textLine("PC Closer", sizeCardTitle, ink, true)))
 	widgetToggle := widget.NewButtonWithIcon("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
 	about := widget.NewButtonWithIcon("About", theme.InfoIcon(), d.showAbout)
 	widgetToggle.Importance = widget.LowImportance
 	about.Importance = widget.LowImportance
 	header := container.NewVBox(
-		inset(container.NewBorder(nil, nil, brand, container.NewHBox(widgetToggle, about)), 4, 24),
+		inset(container.NewBorder(nil, nil, brand, container.NewHBox(widgetToggle, about)), 3, 24),
 		rule(),
 	)
 	d.action = timer.ActionShutdown
@@ -113,7 +113,9 @@ func (d *Desktop) build() {
 	)
 	d.clock = numericEntry("23:30")
 	d.clockBox = container.NewVBox(
-		textLine("Local time (24-hour)", 13, muted, true), timeInput(d.clock),
+		container.NewBorder(nil, nil,
+			container.NewCenter(textLine("Local time (24-hour)", sizeBody, muted, true)), nil,
+			timeInput(d.clock)),
 		copyLine("If that time has already passed, the timer runs tomorrow."),
 	)
 	d.clockBox.Hide()
@@ -129,40 +131,40 @@ func (d *Desktop) build() {
 		input.OnChanged = func(string) { d.refreshEstimate() }
 	}
 	actionPane := container.NewVBox(
-		textLine("Power timer", 32, ink, true),
-		textLine("Choose what your computer should do.", 13, muted, false),
-		inset(actions, 6, 0),
+		textLine("Power timer", sizeHeading, ink, true),
+		textLine("Choose what your computer should do.", sizeBody, muted, false),
+		inset(actions, 4, 0),
 	)
 	timing := container.NewVBox(
-		textLine("Set the time", 23, ink, true),
+		textLine("Set the time", sizeSection, ink, true),
 		d.modeSelector(),
-		inset(container.NewVBox(d.durationBox, d.clockBox), 6, 0),
+		inset(container.NewVBox(d.durationBox, d.clockBox), 4, 0),
 		rule(),
-		container.NewVBox(textLine("Estimated action time", 12, muted, true), d.estimate),
+		container.NewVBox(textLine("Estimated action time", sizeCaption, muted, true), d.estimate),
 		d.errorLabel,
 	)
 	footer := container.NewVBox(d.startButton, copyLine("You can cancel until the action begins."))
-	schedulePane := filledPanel(container.NewBorder(nil, footer, nil, nil, timing), surface, line, 18, 18)
-	d.idleView = inset(container.NewBorder(nil, nil, inset(actionPane, 0, 8), nil, schedulePane), 12, 16)
+	schedulePane := filledPanel(container.NewBorder(nil, footer, nil, nil, timing), surface, line, 14, 18)
+	d.idleView = inset(container.NewBorder(nil, nil, inset(actionPane, 0, 8), nil, schedulePane), 10, 16)
 
 	d.statusLabel = copyLine("Waiting for the scheduled time.")
-	d.runningTitle = textLine("Timer scheduled", 25, ink, true)
-	d.timeLabel = textLine("00:00:00", 44, ink, true)
+	d.runningTitle = textLine("Timer scheduled", sizeSection, ink, true)
+	d.timeLabel = textLine("00:00:00", sizeCountdown, ink, true)
 	d.timeLabel.TextStyle.Monospace = true
 	d.targetLabel = widget.NewLabel("")
 	d.targetLabel.TextStyle.Bold = true
 	ringSize := canvas.NewRectangle(color.Transparent)
-	ringSize.SetMinSize(fyne.NewSize(260, 260))
+	ringSize.SetMinSize(fyne.NewSquareSize(238))
 	track := canvas.NewArc(0, 360, .92, line)
 	d.progress = canvas.NewArc(0, 0, .92, accent)
 	ring := container.NewCenter(container.NewStack(ringSize, track, d.progress, container.NewCenter(container.NewVBox(
-		container.NewCenter(d.timeLabel), container.NewCenter(textLine("TIME REMAINING", 11, muted, true)),
+		container.NewCenter(d.timeLabel), container.NewCenter(textLine("TIME REMAINING", sizeCaption, muted, true)),
 	))))
 	d.cancel = widget.NewButtonWithIcon("Cancel timer", theme.CancelIcon(), d.cancelTimer)
 	summary := filledPanel(container.NewBorder(nil, d.cancel, nil, nil, container.NewVBox(
-		d.runningTitle, d.statusLabel, rule(), textLine("Scheduled for", 12, muted, true), d.targetLabel,
-	)), surface, line, 18, 18)
-	d.runningView = inset(container.NewBorder(nil, nil, inset(ring, 8, 24), nil, summary), 24, 24)
+		d.runningTitle, d.statusLabel, rule(), textLine("Scheduled for", sizeCaption, muted, true), d.targetLabel,
+	)), surface, line, 14, 18)
+	d.runningView = inset(container.NewBorder(nil, nil, inset(ring, 6, 24), nil, summary), 18, 24)
 	d.runningView.Hide()
 	d.window.SetContent(container.NewStack(background(), container.NewBorder(header, nil, nil, nil,
 		container.NewStack(d.idleView, d.runningView))))
@@ -175,17 +177,19 @@ func (d *Desktop) buildCompact() {
 		window.RequestAlwaysOnTop()
 	}
 	d.compactState = widget.NewLabelWithStyle("No timer scheduled", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
-	d.compactTime = textLine("00:00:00", 34, ink, true)
+	d.compactTime = textLine("00:00:00", sizeWidgetClock, ink, true)
 	d.compactTime.TextStyle.Monospace = true
 	d.compactError = widget.NewLabel("")
 	d.compactError.Wrapping = fyne.TextWrapWord
+	d.compactError.Importance = widget.DangerImportance
+	d.compactError.Hide()
 	d.compactCancel = widget.NewButtonWithIcon("Cancel", theme.CancelIcon(), d.cancelTimer)
 	full := widget.NewButtonWithIcon("Full view", theme.ViewFullScreenIcon(), d.toggleCompact)
 	widgetBody := container.NewBorder(nil, container.NewHBox(full, d.compactCancel), nil, nil, container.NewVBox(
-		container.NewBorder(nil, nil, nil, brandLogo(30), d.compactState),
+		container.NewBorder(nil, nil, nil, brandLogo(26), d.compactState),
 		rule(), d.compactTime, d.compactError,
 	))
-	d.compactWindow.SetContent(container.NewStack(background(), inset(widgetBody, 10, 16)))
+	d.compactWindow.SetContent(container.NewStack(background(), inset(widgetBody, 8, 16)))
 	d.compactWindow.Resize(fyne.NewSize(compactWidth, compactHeight))
 	d.compactWindow.CenterOnScreen()
 }
@@ -337,7 +341,12 @@ func (d *Desktop) refresh(snapshot timer.Snapshot) {
 			d.compactTime.Text = result
 			d.compactTime.Refresh()
 		}
-		d.compactError.SetText(snapshot.Error)
+		if snapshot.Error == "" {
+			d.compactError.Hide()
+		} else {
+			d.compactError.SetText(snapshot.Error)
+			d.compactError.Show()
+		}
 		if snapshot.Active() || snapshot.Phase == timer.PhaseComplete {
 			label := "Cancel"
 			if snapshot.Phase == timer.PhaseComplete {
@@ -431,7 +440,7 @@ func field(label string, entry *widget.Entry, limit int) fyne.CanvasObject {
 	up.Importance, down.Importance = widget.LowImportance, widget.LowImportance
 	return container.NewVBox(
 		timeInput(entry),
-		container.NewBorder(nil, nil, down, up, container.NewCenter(textLine(label, 10, muted, true))),
+		container.NewBorder(nil, nil, down, up, container.NewCenter(textLine(label, sizeCaption, muted, true))),
 	)
 }
 
