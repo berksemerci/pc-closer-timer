@@ -6,7 +6,7 @@ The current app is written in Go with [Fyne](https://fyne.io/) and [Codnect](htt
 
 ## Build and run
 
-Install a supported Go release (the module minimum is Go 1.24) and the [Fyne desktop prerequisites](https://docs.fyne.io/started/quick/). Windows needs a C compiler such as MinGW-w64 on PATH, macOS needs the Xcode command-line tools, and Linux needs graphics development headers.
+Install a supported Go release (the module minimum is Go 1.25) and the [Fyne desktop prerequisites](https://docs.fyne.io/started/quick/). Windows needs a C compiler such as MinGW-w64 on PATH, macOS needs the Xcode command-line tools, and Linux needs graphics development headers.
 
 ```sh
 go run ./cmd/pc-closer
@@ -28,6 +28,8 @@ go vet ./...
 ```
 
 `-tags ci` uses Fyne's headless driver. The untagged test and build commands use the native desktop toolchain. Use fake power services for tests.
+
+[Go desktop checks](https://github.com/berksemerci/pc-closer-timer/actions/workflows/go-desktop.yml) test and build on Windows, Linux, and macOS. These jobs do not execute native power actions.
 
 The Tauri/Rust/React application remains in the repository for migration comparisons. Its build regenerates the files under `src-tauri/gen/schemas/`. Refer to the [original README](https://github.com/berksemerci/pc-closer-timer/blob/c64c83347f7fe832bcb5e3f5dc983c390a2d9cd8/README.md) to run the legacy version.
 
