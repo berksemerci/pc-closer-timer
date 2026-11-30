@@ -13,7 +13,7 @@ const aboutWidth, aboutHeight = 490, 360
 
 func (d *Desktop) showAbout() {
 	if d.aboutWindow != nil {
-		d.aboutWindow.Show()
+		showRoundedWindow(d.aboutWindow)
 		d.aboutWindow.RequestFocus()
 		return
 	}
@@ -49,10 +49,10 @@ func (d *Desktop) showAbout() {
 	), 4, 14)
 	close := newScheduleControl("×", "Close About", false, window.Close)
 	header := inset(container.NewBorder(nil, nil, nil, close, newWindowTitle(window, "About")), 4, 14)
-	window.SetContent(container.NewBorder(header, nil, nil, nil, content))
+	setRoundedWindowContent(window, container.NewBorder(header, nil, nil, nil, content))
 	window.Resize(fyne.NewSize(aboutWidth, aboutHeight))
 	window.CenterOnScreen()
-	window.Show()
+	showRoundedWindow(window)
 }
 
 func copyLine(message string) *widget.Label {

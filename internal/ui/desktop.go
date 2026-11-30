@@ -80,7 +80,8 @@ func (d *Desktop) Run() {
 	ctx, cancel := context.WithCancel(context.Background())
 	d.cancelUpdates = cancel
 	go d.updateLoop(ctx)
-	d.window.ShowAndRun()
+	showRoundedWindow(d.window)
+	d.app.Run()
 }
 
 func (d *Desktop) Close() {
@@ -163,7 +164,7 @@ func (d *Desktop) build() {
 	)), surface, line, 8, 12)
 	d.runningView = inset(container.NewBorder(nil, nil, inset(ring, 0, 14), nil, summary), 7, 10)
 	d.runningView.Hide()
-	d.window.SetContent(container.NewStack(background(), container.NewBorder(header, nil, nil, nil,
+	setRoundedWindowContent(d.window, container.NewStack(background(), container.NewBorder(header, nil, nil, nil,
 		container.NewStack(d.idleView, d.runningView))))
 }
 
@@ -180,7 +181,7 @@ func (d *Desktop) configureTray() {
 			if d.compact {
 				window = d.compactWindow
 			}
-			window.Show()
+			showRoundedWindow(window)
 			window.RequestFocus()
 		}),
 		fyne.NewMenuItem("Quit", d.quit),
@@ -356,7 +357,7 @@ func (d *Desktop) toggleCompact() {
 		desktopApp.SetSystemTrayWindow(current)
 	}
 	current.SetCloseIntercept(d.quit)
-	current.Show()
+	showRoundedWindow(current)
 	current.RequestFocus()
 	previous.Hide()
 }
