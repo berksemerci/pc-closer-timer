@@ -4,7 +4,6 @@ import (
 	"context"
 
 	fyneapp "fyne.io/fyne/v2/app"
-	"fyne.io/fyne/v2/theme"
 	procyonruntime "go.codnect.io/procyon/runtime"
 
 	"github.com/berksemerci/pc-closer-timer/assets"
@@ -40,7 +39,7 @@ func (r *Runner) Run(_ procyonruntime.Context, _ *procyonruntime.Args) error {
 
 	application := fyneapp.NewWithID("com.pccloser.timer")
 	application.SetIcon(assets.AppIcon)
-	application.Settings().SetTheme(theme.DarkTheme())
+	application.Settings().SetTheme(ui.Theme())
 	r.desktop = ui.New(application, r.engine)
 	r.desktop.Run()
 	r.logger.Info(ctx, "Fyne desktop lifecycle stopped")

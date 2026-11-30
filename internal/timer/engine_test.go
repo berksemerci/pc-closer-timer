@@ -75,6 +75,7 @@ func TestDurationLifecycleAndWarning(t *testing.T) {
 		t.Fatalf("unexpected warning snapshot: %#v", snapshot)
 	}
 
+	clock.now = start.Add(time.Minute)
 	scheduler.calls[0].fn()
 	if got := engine.Snapshot(); got.Phase != PhaseComplete || got.Remaining != 0 {
 		t.Fatalf("unexpected completed snapshot: %#v", got)
@@ -115,12 +116,39 @@ func TestRestartRejectsPreviousCallbackAndFreezesAction(t *testing.T) {
 
 	_, _ = engine.Start(context.Background(), Request{Action: ActionShutdown, Mode: ModeDuration, Duration: time.Minute})
 	_, _ = engine.Start(context.Background(), Request{Action: ActionSleep, Mode: ModeDuration, Duration: 2 * time.Minute})
+	clock.now = clock.now.Add(2 * time.Minute)
 	scheduler.calls[0].fn()
 	scheduler.calls[1].fn()
 	scheduler.calls[1].fn()
 
 	if len(power.actions) != 1 || power.actions[0] != ActionSleep {
 		t.Fatalf("expected exactly one immutable action, got %#v", power.actions)
+	}
+}
+
+func TestReconcileWallClockChanges(t *testing.T) {
+	ctx := context.Background()
+	start := time.Now()
+	clock := &fakeClock{now: start}
+	scheduler := &fakeScheduler{}
+	power := &fakePower{}
+	engine := NewEngine(clock, scheduler, power)
+	if _, err := engine.Start(ctx, Request{Action: ActionSleep, Mode: ModeDuration, Duration: time.Minute}); err != nil {
+		t.Fatal(err)
+	}
+	clock.now = start.Add(-time.Minute)
+	call := scheduler.calls[0]
+	call.fn()
+	engine.Reconcile(ctx)
+	if got := engine.Snapshot(); got.Remaining != 2*time.Minute || len(power.actions) != 0 {
+		t.Fatalf("timer fired early or misreported time: %+v, actions %v", got, power.actions)
+	}
+	clock.now = start.Add(5 * time.Minute)
+	engine.Reconcile(ctx)
+	call.fn()
+	engine.Reconcile(ctx)
+	if len(power.actions) != 1 || !call.cancel.cancelled || engine.Snapshot().Phase != PhaseComplete {
+		t.Fatalf("expected one execution after clock advance, got %v", power.actions)
 	}
 }
 

@@ -47,7 +47,7 @@ func NewEngine(clock Clock, scheduler Scheduler, power PowerService) *Engine {
 }
 
 func (e *Engine) Start(ctx context.Context, request Request) (Snapshot, error) {
-	now := e.clock.Now()
+	now := e.clock.Now().Round(0)
 	target, err := request.deadline(now)
 	if err != nil {
 		return Snapshot{}, err
@@ -123,6 +123,15 @@ func (e *Engine) Snapshot() Snapshot {
 	return snapshot
 }
 
+// Reconcile checks the wall deadline after a clock adjustment or resume,
+// even if the scheduler is still waiting on its original delay.
+func (e *Engine) Reconcile(ctx context.Context) {
+	e.mu.Lock()
+	generation := e.generation
+	e.mu.Unlock()
+	e.fire(ctx, generation)
+}
+
 func (e *Engine) Close() {
 	e.mu.Lock()
 	if e.closed {
@@ -145,7 +154,7 @@ func (e *Engine) snapshotLocked(now time.Time) Snapshot {
 	if !e.state.Active() {
 		return e.state
 	}
-	remaining := e.state.Target.Sub(now)
+	remaining := e.state.Target.Sub(now.Round(0))
 	if remaining < 0 {
 		remaining = 0
 	}
@@ -156,15 +165,19 @@ func (e *Engine) snapshotLocked(now time.Time) Snapshot {
 
 func (e *Engine) fire(ctx context.Context, generation uint64) {
 	e.mu.Lock()
-	if e.closed || e.generation != generation || !e.state.Active() {
+	if e.closed || e.generation != generation || !e.state.Active() || e.clock.Now().Before(e.state.Target) {
 		e.mu.Unlock()
 		return
 	}
 	action := e.state.Action
+	cancellation := e.cancel
 	e.cancel = nil
 	e.state.Remaining = 0
 	e.state.Phase = PhaseComplete
 	e.mu.Unlock()
+	if cancellation != nil {
+		cancellation.Cancel()
+	}
 
 	err := e.power.Execute(ctx, action)
 	if err == nil {

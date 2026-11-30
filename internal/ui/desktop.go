@@ -15,6 +15,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/berksemerci/pc-closer-timer/assets"
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
 )
 
@@ -25,12 +26,6 @@ const (
 	compactHeight = 220
 )
 
-var actionByLabel = map[string]timer.Action{
-	"Bilgisayarı kapat": timer.ActionShutdown,
-	"Yeniden başlat":    timer.ActionRestart,
-	"Uykuya geçir":      timer.ActionSleep,
-}
-
 type Desktop struct {
 	app    fyne.App
 	window fyne.Window
@@ -38,8 +33,10 @@ type Desktop struct {
 
 	cancelUpdates context.CancelFunc
 	compact       bool
+	compactWindow fyne.Window
+	aboutWindow   fyne.Window
 
-	action      *widget.RadioGroup
+	action      timer.Action
 	mode        *widget.RadioGroup
 	hours       *widget.Entry
 	minutes     *widget.Entry
@@ -49,15 +46,17 @@ type Desktop struct {
 	clockBox    *fyne.Container
 	errorLabel  *widget.Label
 
-	idleView     *fyne.Container
-	runningView  *fyne.Container
-	compactView  *fyne.Container
-	statusLabel  *widget.Label
-	timeLabel    *widget.Label
-	targetLabel  *widget.Label
-	progress     *widget.ProgressBar
-	compactState *widget.Label
-	compactTime  *widget.Label
+	idleView      *fyne.Container
+	runningView   *fyne.Container
+	statusLabel   *widget.Label
+	timeLabel     *canvas.Text
+	targetLabel   *widget.Label
+	progress      *canvas.Arc
+	compactState  *widget.Label
+	compactTime   *widget.Label
+	compactError  *widget.Label
+	compactCancel *widget.Button
+	cancel        *widget.Button
 }
 
 func New(app fyne.App, engine *timer.Engine) *Desktop {
@@ -88,29 +87,25 @@ func (d *Desktop) Close() {
 }
 
 func (d *Desktop) build() {
-	brand := canvas.NewText("PC CLOSER  02", cyan())
-	brand.TextStyle = fyne.TextStyle{Bold: true}
-	brand.TextSize = 15
+	brand := textLine("PC CLOSER", 14, cyan(), true)
 	widgetToggle := widget.NewButtonWithIcon("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
-	header := container.NewBorder(nil, nil, brand, widgetToggle)
-
-	d.action = widget.NewRadioGroup([]string{"Bilgisayarı kapat", "Yeniden başlat", "Uykuya geçir"}, nil)
-	d.action.Required = true
-	d.action.SetSelected("Bilgisayarı kapat")
+	about := widget.NewButtonWithIcon("About", theme.InfoIcon(), d.showAbout)
+	header := inset(container.NewBorder(nil, nil, brand, container.NewHBox(widgetToggle, about)), 10, 18)
+	actions := d.actionCards()
 
 	d.hours = numericEntry("01")
 	d.minutes = numericEntry("30")
 	d.seconds = numericEntry("00")
 	d.durationBox = container.NewGridWithColumns(3,
-		field("SAAT", d.hours), field("DAKİKA", d.minutes), field("SANİYE", d.seconds),
+		field("HOURS", d.hours, 99), field("MINUTES", d.minutes, 59), field("SECONDS", d.seconds, 59),
 	)
 	d.clock = numericEntry("23:30")
-	d.clockBox = container.NewVBox(widget.NewLabel("ÇALIŞTIRILACAK SAAT (SS:DD)"), d.clock,
-		widget.NewLabel("Saat geçmişse işlem yarın uygulanır."))
+	d.clockBox = container.NewVBox(widget.NewLabel("LOCAL TIME (HH:MM)"), d.clock,
+		widget.NewLabel("If the time has passed, the action runs tomorrow."))
 	d.clockBox.Hide()
 
-	d.mode = widget.NewRadioGroup([]string{"Geri sayım", "Belirli saat"}, func(value string) {
-		if value == "Belirli saat" {
+	d.mode = widget.NewRadioGroup([]string{"Countdown", "At a time"}, func(value string) {
+		if value == "At a time" {
 			d.durationBox.Hide()
 			d.clockBox.Show()
 			return
@@ -120,43 +115,58 @@ func (d *Desktop) build() {
 	})
 	d.mode.Horizontal = true
 	d.mode.Required = true
-	d.mode.SetSelected("Geri sayım")
+	d.mode.SetSelected("Countdown")
 
 	d.errorLabel = widget.NewLabel("")
 	d.errorLabel.Wrapping = fyne.TextWrapWord
-	start := widget.NewButtonWithIcon("ZAMANLAYICIYI BAŞLAT", theme.MediaPlayIcon(), d.start)
+	start := widget.NewButtonWithIcon("Start timer", theme.MediaPlayIcon(), d.start)
 	start.Importance = widget.HighImportance
 	idleBody := container.NewVBox(
-		widget.NewLabelWithStyle("Ne yapmak istiyorsunuz?", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-		widget.NewCard("Güç işlemi", "Yalnızca sabit, izin verilen işlemler", d.action),
-		widget.NewCard("Zamanlama", "", container.NewVBox(d.mode, d.durationBox, d.clockBox)),
+		textLine("POWER TIMER", 11, muted, true),
+		inset(textLine("Schedule a power action", 28, ink, true), 5, 0),
+		actions,
+		panel(container.NewVBox(d.mode, d.durationBox, d.clockBox)),
 		d.errorLabel,
 		start,
-		widget.NewLabel("İşlem son 10 saniyeye kadar iptal edilebilir."),
+		textLine("You can cancel until the action starts.", 12, muted, false),
 	)
-	d.idleView = container.NewBorder(header, nil, nil, nil, container.NewVScroll(idleBody))
+	d.idleView = inset(container.NewVScroll(idleBody), 8, 18)
 
-	d.statusLabel = widget.NewLabelWithStyle("ZAMANLAYICI AKTİF", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
-	d.timeLabel = widget.NewLabelWithStyle("00:00:00", fyne.TextAlignCenter, fyne.TextStyle{Monospace: true, Bold: true})
+	d.statusLabel = widget.NewLabelWithStyle("TIMER ACTIVE", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
+	d.timeLabel = textLine("00:00:00", 32, ink, true)
+	d.timeLabel.TextStyle.Monospace = true
 	d.targetLabel = widget.NewLabel("")
 	d.targetLabel.Alignment = fyne.TextAlignCenter
-	d.progress = widget.NewProgressBar()
-	cancel := widget.NewButtonWithIcon("Zamanlayıcıyı iptal et", theme.CancelIcon(), func() {
-		d.engine.Cancel()
-		d.refresh(d.engine.Snapshot())
-	})
-	d.runningView = container.NewBorder(header, nil, nil, nil, container.NewCenter(container.NewVBox(
-		d.statusLabel, d.timeLabel, d.progress, d.targetLabel, cancel,
-	)))
+	ringSize := canvas.NewRectangle(color.Transparent)
+	ringSize.SetMinSize(fyne.NewSize(220, 220))
+	track := canvas.NewArc(0, 360, .95, line)
+	d.progress = canvas.NewArc(0, 0, .95, cyan())
+	ring := container.NewCenter(container.NewStack(ringSize, track, d.progress, container.NewCenter(d.timeLabel)))
+	d.cancel = widget.NewButtonWithIcon("Cancel timer", theme.CancelIcon(), d.cancelTimer)
+	d.runningView = container.NewCenter(container.NewVBox(d.statusLabel, ring, d.targetLabel, d.cancel))
 	d.runningView.Hide()
+	d.window.SetContent(container.NewStack(background(), container.NewBorder(header, nil, nil, nil,
+		container.NewStack(d.idleView, d.runningView))))
+}
 
-	d.compactState = widget.NewLabelWithStyle("ZAMANLAYICI HAZIR", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+func (d *Desktop) buildCompact() {
+	d.compactWindow = d.app.NewWindow("PC Closer · Widget")
+	d.compactWindow.SetFixedSize(true)
+	if window, ok := d.compactWindow.(desktop.Window); ok {
+		window.RequestAlwaysOnTop()
+	}
+	d.compactState = widget.NewLabelWithStyle("TIMER READY", fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	d.compactTime = widget.NewLabelWithStyle("00:00:00", fyne.TextAlignLeading, fyne.TextStyle{Monospace: true, Bold: true})
-	full := widget.NewButtonWithIcon("Tam görünüm", theme.ViewFullScreenIcon(), d.toggleCompact)
-	d.compactView = container.NewBorder(header, nil, nil, full, container.NewVBox(d.compactState, d.compactTime))
-	d.compactView.Hide()
-
-	d.window.SetContent(container.NewStack(background(), d.idleView, d.runningView, d.compactView))
+	d.compactError = widget.NewLabel("")
+	d.compactError.Wrapping = fyne.TextWrapWord
+	d.compactCancel = widget.NewButtonWithIcon("Cancel", theme.CancelIcon(), d.cancelTimer)
+	full := widget.NewButtonWithIcon("Full view", theme.ViewFullScreenIcon(), d.toggleCompact)
+	d.compactWindow.SetContent(container.NewStack(background(), container.NewPadded(container.NewVBox(
+		textLine("PC CLOSER", 13, cyan(), true), d.compactState, d.compactTime, d.compactError,
+		container.NewHBox(full, d.compactCancel),
+	))))
+	d.compactWindow.Resize(fyne.NewSize(compactWidth, compactHeight))
+	d.compactWindow.CenterOnScreen()
 }
 
 func (d *Desktop) configureTray() {
@@ -164,22 +174,25 @@ func (d *Desktop) configureTray() {
 	if !ok {
 		return
 	}
-	desktopApp.SetSystemTrayIcon(theme.MediaStopIcon())
+	desktopApp.SetSystemTrayIcon(assets.AppIcon)
 	desktopApp.SetSystemTrayWindow(d.window)
 	desktopApp.SetSystemTrayMenu(fyne.NewMenu("PC Closer",
-		fyne.NewMenuItem("PC Closer'ı göster", func() {
-			d.window.Show()
-			d.window.RequestFocus()
+		fyne.NewMenuItem("Show PC Closer", func() {
+			window := d.window
+			if d.compact {
+				window = d.compactWindow
+			}
+			window.Show()
+			window.RequestFocus()
 		}),
-		fyne.NewMenuItem("Çıkış", d.app.Quit),
+		fyne.NewMenuItem("Quit", d.app.Quit),
 	))
 }
 
 func (d *Desktop) start() {
 	d.errorLabel.SetText("")
-	action := actionByLabel[d.action.Selected]
-	request := timer.Request{Action: action}
-	if d.mode.Selected == "Belirli saat" {
+	request := timer.Request{Action: d.action}
+	if d.mode.Selected == "At a time" {
 		hour, minute, err := parseClock(d.clock.Text)
 		if err != nil {
 			d.errorLabel.SetText(err.Error())
@@ -224,57 +237,81 @@ func (d *Desktop) updateLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			snapshot := d.engine.Snapshot()
-			fyne.Do(func() { d.refresh(snapshot) })
+			d.engine.Reconcile(ctx)
+			fyne.Do(func() {
+				if ctx.Err() == nil {
+					d.refresh(d.engine.Snapshot())
+				}
+			})
 		}
 	}
 }
 
 func (d *Desktop) refresh(snapshot timer.Snapshot) {
-	d.errorLabel.SetText(snapshot.Error)
-	d.compactTime.SetText(formatDuration(snapshot.Remaining))
+	if snapshot.Error != "" {
+		d.errorLabel.SetText(snapshot.Error)
+	}
+	status := "TIMER READY"
+	result := formatDuration(snapshot.Remaining)
 	if snapshot.Active() || snapshot.Phase == timer.PhaseComplete {
 		d.idleView.Hide()
-		if !d.compact {
-			d.runningView.Show()
+		d.runningView.Show()
+		if d.timeLabel.Text != result {
+			d.timeLabel.Text = result
+			d.timeLabel.Refresh()
 		}
-		d.timeLabel.SetText(formatDuration(snapshot.Remaining))
-		d.targetLabel.SetText(snapshot.Target.Format("Mon 15:04 tarihinde uygulanacak"))
+		d.targetLabel.SetText(snapshot.Target.Format("Scheduled for Mon, 15:04"))
 		if snapshot.Initial > 0 {
-			d.progress.SetValue(1 - float64(snapshot.Remaining)/float64(snapshot.Initial))
+			d.progress.EndAngle = float32(360 * max(0, min(1, 1-float64(snapshot.Remaining)/float64(snapshot.Initial))))
 		}
+		d.progress.FillColor = cyan()
+		status = actionHeading(snapshot.Action)
 		if snapshot.Phase == timer.PhaseWarning {
-			d.statusLabel.SetText("SON KONTROL — İŞLEM HAZIRLANIYOR")
+			status += " · STARTING SOON"
+			d.progress.FillColor = amber
 		} else if snapshot.Phase == timer.PhaseComplete {
-			d.statusLabel.SetText("İŞLEM BAŞLATILDI")
-		} else {
-			d.statusLabel.SetText("ZAMANLAYICI AKTİF")
+			status = "ACTION STARTED"
 		}
-		d.compactState.SetText("ZAMANLAYICI AKTİF")
-		return
-	}
-
-	d.runningView.Hide()
-	if !d.compact {
+		d.progress.Refresh()
+		d.statusLabel.SetText(status)
+	} else {
+		d.runningView.Hide()
 		d.idleView.Show()
 	}
-	d.compactState.SetText("ZAMANLAYICI HAZIR")
-	d.compactTime.SetText("00:00:00")
+	if d.compactWindow != nil {
+		d.compactState.SetText(status)
+		d.compactTime.SetText(result)
+		d.compactError.SetText(snapshot.Error)
+		if snapshot.Active() || snapshot.Phase == timer.PhaseComplete {
+			d.compactCancel.Show()
+		} else {
+			d.compactCancel.Hide()
+		}
+	}
+}
+
+func (d *Desktop) cancelTimer() {
+	d.errorLabel.SetText("")
+	d.refresh(d.engine.Cancel())
 }
 
 func (d *Desktop) toggleCompact() {
 	d.compact = !d.compact
+	current, previous := d.window, d.compactWindow
 	if d.compact {
-		d.idleView.Hide()
-		d.runningView.Hide()
-		d.compactView.Show()
-		d.window.Resize(fyne.NewSize(compactWidth, compactHeight))
-	} else {
-		d.compactView.Hide()
-		d.window.Resize(fyne.NewSize(fullWidth, fullHeight))
-		d.refresh(d.engine.Snapshot())
+		if d.compactWindow == nil {
+			d.buildCompact()
+		}
+		current, previous = d.compactWindow, d.window
 	}
-	d.window.CenterOnScreen()
+	d.refresh(d.engine.Snapshot())
+	if desktopApp, ok := d.app.(desktop.App); ok {
+		desktopApp.SetSystemTrayWindow(current)
+	}
+	current.SetCloseIntercept(current.Hide)
+	current.Show()
+	current.RequestFocus()
+	previous.Hide()
 }
 
 func numericEntry(value string) *widget.Entry {
@@ -283,8 +320,15 @@ func numericEntry(value string) *widget.Entry {
 	return entry
 }
 
-func field(label string, entry *widget.Entry) fyne.CanvasObject {
-	return container.NewVBox(entry, widget.NewLabelWithStyle(label, fyne.TextAlignCenter, fyne.TextStyle{}))
+func field(label string, entry *widget.Entry, limit int) fyne.CanvasObject {
+	step := func(delta int) {
+		value, _ := strconv.Atoi(strings.TrimSpace(entry.Text))
+		entry.SetText(fmt.Sprintf("%02d", max(0, min(limit, value+delta))))
+	}
+	up := widget.NewButtonWithIcon("", theme.MoveUpIcon(), func() { step(1) })
+	down := widget.NewButtonWithIcon("", theme.MoveDownIcon(), func() { step(-1) })
+	return container.NewVBox(widget.NewLabelWithStyle(label, fyne.TextAlignCenter, fyne.TextStyle{}),
+		container.NewBorder(nil, nil, nil, container.NewVBox(up, down), entry))
 }
 
 func background() fyne.CanvasObject {
@@ -294,7 +338,7 @@ func background() fyne.CanvasObject {
 func boundedNumber(value string, maximum int, label string) (int, error) {
 	number, err := strconv.Atoi(strings.TrimSpace(value))
 	if err != nil || number < 0 || number > maximum {
-		return 0, fmt.Errorf("%s 0-%d aralığında olmalıdır", label, maximum)
+		return 0, fmt.Errorf("%s must be between 0 and %d", label, maximum)
 	}
 	return number, nil
 }
@@ -302,13 +346,13 @@ func boundedNumber(value string, maximum int, label string) (int, error) {
 func parseClock(value string) (int, int, error) {
 	parts := strings.Split(strings.TrimSpace(value), ":")
 	if len(parts) != 2 {
-		return 0, 0, fmt.Errorf("saat SS:DD biçiminde olmalıdır")
+		return 0, 0, fmt.Errorf("enter a local time in HH:MM format")
 	}
-	hour, err := boundedNumber(parts[0], 23, "saat")
+	hour, err := boundedNumber(parts[0], 23, "Hours")
 	if err != nil {
 		return 0, 0, err
 	}
-	minute, err := boundedNumber(parts[1], 59, "dakika")
+	minute, err := boundedNumber(parts[1], 59, "Minutes")
 	if err != nil {
 		return 0, 0, err
 	}
@@ -316,9 +360,10 @@ func parseClock(value string) (int, int, error) {
 }
 
 func formatDuration(value time.Duration) string {
-	seconds := int64(value.Round(time.Second) / time.Second)
-	if seconds < 0 {
-		seconds = 0
+	value = max(0, value)
+	seconds := int64(value / time.Second)
+	if value%time.Second != 0 {
+		seconds++
 	}
 	return fmt.Sprintf("%02d:%02d:%02d", seconds/3600, (seconds%3600)/60, seconds%60)
 }

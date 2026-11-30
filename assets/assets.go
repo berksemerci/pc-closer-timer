@@ -6,7 +6,7 @@ import (
 	"fyne.io/fyne/v2"
 )
 
-//go:embed app-icon.svg
+//go:embed app-icon.png
 var appIcon []byte
 
-var AppIcon = fyne.NewStaticResource("app-icon.svg", appIcon)
+var AppIcon = fyne.NewStaticResource("app-icon.png", appIcon)
