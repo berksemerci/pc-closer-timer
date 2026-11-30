@@ -297,7 +297,7 @@ func TestTitleControlsAlignAndAboutFitsWithoutScroll(t *testing.T) {
 		switch control.accessibleName {
 		case "Widget", "About", "Minimize to system tray", "Quit and cancel any scheduled action":
 			found++
-			if position := app.Driver().AbsolutePositionForObject(control); position.Y != 4 || control.Size().Height != 30 {
+			if position := app.Driver().AbsolutePositionForObject(control); position.Y != 6 || control.Size().Height != 30 {
 				t.Errorf("%s is not aligned with the title controls: position %v, size %v",
 					control.accessibleName, position, control.Size())
 			}

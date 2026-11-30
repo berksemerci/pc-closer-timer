@@ -4,6 +4,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -38,7 +39,8 @@ func (d *Desktop) windowButtons(window fyne.Window) (*scheduleControl, *schedule
 func (d *Desktop) titleBar(window fyne.Window, title string, extras ...fyne.CanvasObject) fyne.CanvasObject {
 	minimize, close := d.windowButtons(window)
 	controls := container.NewHBox(append(extras, minimize, close)...)
-	return container.NewBorder(nil, nil, nil, controls, newWindowTitle(window, title))
+	positionedControls := container.New(layout.NewCustomPaddedLayout(6, 2, 0, 0), controls)
+	return container.NewBorder(nil, nil, nil, positionedControls, newWindowTitle(window, title))
 }
 
 type windowDragArea struct {

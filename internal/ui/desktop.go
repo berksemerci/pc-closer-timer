@@ -93,7 +93,7 @@ func (d *Desktop) build() {
 	widgetToggle := newToolbarControl("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
 	about := newToolbarControl("About", theme.InfoIcon(), d.showAbout)
 	header := container.New(layout.NewCustomPaddedVBoxLayout(4),
-		inset(d.titleBar(d.window, "PC Closer", widgetToggle, about), 4, 14),
+		inset(d.titleBar(d.window, "PC Closer", widgetToggle, about), 0, 14),
 		rule(),
 	)
 	d.action = timer.ActionShutdown
