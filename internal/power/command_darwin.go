@@ -1,0 +1,23 @@
+//go:build darwin
+
+package power
+
+import (
+	"fmt"
+
+	"github.com/berksemerci/pc-closer-timer/internal/timer"
+)
+
+func commandFor(action timer.Action) (nativeCommand, error) {
+	const program = "osascript"
+	switch action {
+	case timer.ActionShutdown:
+		return nativeCommand{name: program, args: []string{"-e", `tell application "System Events" to shut down`}}, nil
+	case timer.ActionRestart:
+		return nativeCommand{name: program, args: []string{"-e", `tell application "System Events" to restart`}}, nil
+	case timer.ActionSleep:
+		return nativeCommand{name: program, args: []string{"-e", `tell application "System Events" to sleep`}}, nil
+	default:
+		return nativeCommand{}, fmt.Errorf("unsupported power action %q", action)
+	}
+}
