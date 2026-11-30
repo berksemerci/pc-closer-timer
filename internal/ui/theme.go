@@ -18,7 +18,7 @@ const (
 	sizeCardTitle   float32 = 14
 	sizeSection     float32 = 21
 	sizeHeading     float32 = 28
-	sizeNumeric     float32 = 23
+	sizeNumeric     float32 = 20
 	sizeCountdown   float32 = 28
 	sizeWidgetClock float32 = 32
 )

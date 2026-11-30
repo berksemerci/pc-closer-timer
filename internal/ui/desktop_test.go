@@ -83,3 +83,93 @@ func TestViewsFitShorterWindows(t *testing.T) {
 	d.refresh(timer.Snapshot{Phase: timer.PhaseIdle, Error: "Native power actions are disabled."})
 	assertFits("compact error", d.compactWindow, compactWidth, compactHeight)
 }
+
+func TestTimingControlsKeepSelectionAndGeometry(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Settings().SetTheme(Theme())
+	d := New(app, nil)
+	content := d.window.Content()
+	content.Resize(fyne.NewSize(fullWidth, fullHeight))
+	controls := map[string]*scheduleControl{}
+	var findControls func(fyne.CanvasObject)
+	findControls = func(obj fyne.CanvasObject) {
+		switch item := obj.(type) {
+		case *scheduleControl:
+			controls[item.accessibleName] = item
+		case *fyne.Container:
+			for _, child := range item.Objects {
+				findControls(child)
+			}
+		}
+	}
+	findControls(content)
+	minus, plus := controls["Decrease minutes"], controls["Increase minutes"]
+	delay, clock := controls["After a delay"], controls["At a clock time"]
+	if minus == nil || plus == nil || delay == nil || clock == nil {
+		t.Fatal("expected delay, clock, and minute controls")
+	}
+
+	size := plus.Size()
+	if d.minutes.Size().Width > 55 {
+		t.Fatalf("minute input is wider than the compact design: %v", d.minutes.Size())
+	}
+	test.Tap(plus)
+	test.Tap(plus)
+	minus.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace})
+	if d.minutes.Text != "31" || plus.Size() != size || plus.emphasis != 0 || plus.animation != nil {
+		t.Fatalf("step feedback changed geometry or failed to settle (minutes %s, size %v)", d.minutes.Text, plus.Size())
+	}
+	d.minutes.SetText("59")
+	test.Tap(plus)
+	if d.minutes.Text != "59" {
+		t.Fatalf("minutes exceeded their upper bound: %s", d.minutes.Text)
+	}
+
+	feedbackPosition := app.Driver().AbsolutePositionForObject(d.feedback)
+	test.Tap(clock)
+	if d.mode != timer.ModeClock || delay.selected || !clock.selected || !d.clockBox.Visible() || d.durationBox.Visible() {
+		t.Fatal("clock selection did not match the visible form")
+	}
+	if clock.emphasis != 1 || delay.emphasis != 0 || clock.AccessibilityLabel() != "At a clock time, selected" {
+		t.Fatal("clock selection did not settle or announce its selected state")
+	}
+	if d.clock.Size().Width > 100 {
+		t.Fatalf("clock input is wider than the compact design: %v", d.clock.Size())
+	}
+	if got := app.Driver().AbsolutePositionForObject(d.feedback); got != feedbackPosition {
+		t.Fatalf("switching modes moved the feedback from %v to %v", feedbackPosition, got)
+	}
+	delay.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+	if d.mode != timer.ModeDuration || !delay.selected || clock.selected || !d.durationBox.Visible() || d.clockBox.Visible() {
+		t.Fatal("keyboard activation did not restore the delay form")
+	}
+}
+
+func TestCompactWidgetShowsProgressAndActionState(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Settings().SetTheme(Theme())
+	d := New(app, nil)
+	d.buildCompact()
+	d.compactWindow.Content().Resize(fyne.NewSize(compactWidth, compactHeight))
+	view := d.widgetView
+	target := time.Date(2026, time.November, 30, 23, 30, 0, 0, time.Local)
+	d.refresh(timer.Snapshot{
+		Action: timer.ActionSleep, Phase: timer.PhaseWarning,
+		Initial: 40 * time.Second, Remaining: 8 * time.Second, Target: target,
+	})
+	d.compactWindow.Content().Resize(fyne.NewSize(compactWidth, compactHeight))
+	if view.digits.Text != "00:00:08" || view.status.Text != "Sleep\nStarts soon" ||
+		view.detail.Text != "Scheduled for 23:30" || !view.cancel.Visible() ||
+		view.meter.fraction != .8 || view.fill.FillColor != amber || view.fill.Size().Width <= 0 ||
+		view.progress.Position().Y >= compactHeight || view.cancel.Position().X <= 0 {
+		t.Fatal("widget did not display the warning, progress, and scheduled time")
+	}
+
+	d.refresh(timer.Snapshot{Phase: timer.PhaseIdle})
+	if view.cancel.Visible() || view.meter.fraction != 0 || view.fill.Size().Width != 0 ||
+		view.digits.Text != "00:00:00" || view.status.Text != "No timer scheduled" {
+		t.Fatal("widget did not reset after returning to idle")
+	}
+}
