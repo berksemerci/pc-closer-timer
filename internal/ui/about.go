@@ -4,11 +4,8 @@ import (
 	"net/url"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/widget"
-
-	"github.com/berksemerci/pc-closer-timer/assets"
 )
 
 func (d *Desktop) showAbout() {
@@ -20,37 +17,38 @@ func (d *Desktop) showAbout() {
 	window := d.app.NewWindow("About PC Closer")
 	d.aboutWindow = window
 	window.SetOnClosed(func() { d.aboutWindow = nil })
-	logo := canvas.NewImageFromResource(assets.AppIcon)
-	logo.FillMode = canvas.ImageFillContain
-	logo.SetMinSize(fyne.NewSize(64, 64))
-	heading := container.NewHBox(logo, container.NewVBox(
-		textLine("PC Closer", 26, ink, true),
-		textLine("Desktop power scheduler", 13, muted, false),
-	))
+	heading := filledPanel(container.NewBorder(nil, nil, nil, container.NewCenter(brandLogo(60)), container.NewVBox(
+		textLine("About PC Closer", 28, ink, true),
+		textLine("A desktop utility by Berk Semerci", 13, muted, false),
+	)), tinted(accent, 22), line, 15, 16)
 	content := inset(container.NewVBox(
 		heading,
-		aboutParagraph("Schedule a shutdown, restart, or sleep with a countdown or a local time. Keep the timer in view using the compact widget."),
-		aboutLink("Support Berk Semerci on Buy Me a Coffee", "https://buymeacoffee.com/berksemerci"),
+		copyLine("Schedule a shutdown, restart, or sleep using a countdown or a local clock time. The compact widget keeps your timer visible while you work."),
 		panel(container.NewVBox(
-			textLine("Languages & technology", 15, ink, true),
-			aboutParagraph("The desktop app is written in Go with Fyne. The legacy app in this repository uses Rust, TypeScript, HTML, and CSS."),
-			aboutParagraph("Built with Codnect components: Procyon for the application lifecycle, Chrono for scheduling, and Logy for logging."),
+			textLine("Built with Go, Fyne, and Codnect", 16, ink, true),
+			copyLine("Procyon manages the application lifecycle, Chrono schedules actions, and Logy handles logging."),
 			aboutLink("Codnect on GitHub", "https://github.com/codnect"),
+			copyLine("The legacy app in this repository uses Rust, TypeScript, HTML, and CSS."),
 		)),
 		panel(container.NewVBox(
-			textLine("Licenses", 15, ink, true),
-			aboutParagraph("PC Closer has no published project license. Key dependencies: Fyne (BSD 3-Clause), Procyon (Apache 2.0), Chrono and Logy (MIT)."),
+			textLine("Licenses", 16, ink, true),
+			copyLine("Project license: none published. Fyne: BSD 3-Clause. Procyon: Apache 2.0. Chrono and Logy: MIT. Inter and JetBrains Mono: SIL Open Font License 1.1."),
 		)),
-	), 12, 14)
-	window.SetContent(container.NewBorder(nil, widget.NewButton("Close", window.Close), nil, nil, container.NewVScroll(content)))
-	window.Resize(fyne.NewSize(440, 540))
+	), 16, 20)
+	closeButton := widget.NewButton("Close", window.Close)
+	closeButton.Importance = widget.LowImportance
+	footer := inset(container.NewBorder(nil, nil, nil, closeButton,
+		aboutLink("Support on Buy Me a Coffee", "https://buymeacoffee.com/berksemerci")), 10, 20)
+	window.SetContent(container.NewBorder(nil, footer, nil, nil, container.NewVScroll(content)))
+	window.Resize(fyne.NewSize(510, 590))
 	window.CenterOnScreen()
 	window.Show()
 }
 
-func aboutParagraph(message string) *widget.Label {
+func copyLine(message string) *widget.Label {
 	label := widget.NewLabel(message)
 	label.Wrapping = fyne.TextWrapWord
+	label.Importance = widget.LowImportance
 	return label
 }
 

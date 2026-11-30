@@ -48,7 +48,7 @@ func NewEngine(clock Clock, scheduler Scheduler, power PowerService) *Engine {
 
 func (e *Engine) Start(ctx context.Context, request Request) (Snapshot, error) {
 	now := e.clock.Now().Round(0)
-	target, err := request.deadline(now)
+	target, err := request.TargetAt(now)
 	if err != nil {
 		return Snapshot{}, err
 	}

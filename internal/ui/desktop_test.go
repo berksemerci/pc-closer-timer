@@ -3,6 +3,12 @@ package ui
 import (
 	"testing"
 	"time"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
+
+	"github.com/berksemerci/pc-closer-timer/internal/timer"
 )
 
 func TestParseClock(t *testing.T) {
@@ -14,6 +20,23 @@ func TestParseClock(t *testing.T) {
 		if _, _, err := parseClock(input); err == nil {
 			t.Fatalf("parseClock(%q) succeeded", input)
 		}
+	}
+}
+
+func TestActionTilesActivateByPointerAndKeyboard(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	d := &Desktop{startButton: widget.NewButton("", nil)}
+	cards := d.actionCards()
+	restart := cards.Objects[1].(*actionTile)
+	test.Tap(restart)
+	if d.action != timer.ActionRestart || !restart.selected || d.startButton.Text != "Schedule restart" {
+		t.Fatal("click did not select restart")
+	}
+	sleep := cards.Objects[2].(*actionTile)
+	sleep.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+	if d.action != timer.ActionSleep || restart.selected || !sleep.selected {
+		t.Fatal("Enter did not move selection to sleep")
 	}
 }
 

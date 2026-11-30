@@ -47,14 +47,15 @@ type Request struct {
 	Minute   int
 }
 
-func (r Request) deadline(now time.Time) (time.Time, error) {
+// TargetAt returns the local deadline for a request started at now.
+func (r Request) TargetAt(now time.Time) (time.Time, error) {
 	if err := r.Action.Validate(); err != nil {
 		return time.Time{}, err
 	}
 	switch r.Mode {
 	case ModeDuration:
 		if r.Duration <= 0 {
-			return time.Time{}, errors.New("duration must be greater than zero")
+			return time.Time{}, errors.New("Enter a delay greater than zero.")
 		}
 		return now.Add(r.Duration), nil
 	case ModeClock:
