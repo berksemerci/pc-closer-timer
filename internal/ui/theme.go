@@ -19,7 +19,7 @@ const (
 	sizeSection     float32 = 21
 	sizeHeading     float32 = 28
 	sizeNumeric     float32 = 23
-	sizeCountdown   float32 = 40
+	sizeCountdown   float32 = 28
 	sizeWidgetClock float32 = 32
 )
 

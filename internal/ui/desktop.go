@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -20,8 +21,8 @@ import (
 )
 
 const (
-	fullWidth     = 780
-	fullHeight    = 460
+	fullWidth     = 624
+	fullHeight    = 276
 	compactWidth  = 360
 	compactHeight = 196
 )
@@ -47,6 +48,7 @@ type Desktop struct {
 	clockBox    *fyne.Container
 	errorLabel  *widget.Label
 	estimate    *widget.Label
+	feedback    *fyne.Container
 
 	idleView      *fyne.Container
 	runningView   *fyne.Container
@@ -90,14 +92,14 @@ func (d *Desktop) Close() {
 }
 
 func (d *Desktop) build() {
-	logo := brandLogo(26)
+	logo := brandLogo(22)
 	brand := container.NewHBox(logo, container.NewCenter(textLine("PC Closer", sizeCardTitle, ink, true)))
 	widgetToggle := widget.NewButtonWithIcon("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
 	about := widget.NewButtonWithIcon("About", theme.InfoIcon(), d.showAbout)
 	widgetToggle.Importance = widget.LowImportance
 	about.Importance = widget.LowImportance
 	header := container.NewVBox(
-		inset(container.NewBorder(nil, nil, brand, container.NewHBox(widgetToggle, about)), 3, 24),
+		inset(container.NewBorder(nil, nil, brand, container.NewHBox(widgetToggle, about)), 1, 14),
 		rule(),
 	)
 	d.action = timer.ActionShutdown
@@ -112,12 +114,9 @@ func (d *Desktop) build() {
 		field("HOURS", d.hours, 99), field("MINUTES", d.minutes, 59), field("SECONDS", d.seconds, 59),
 	)
 	d.clock = numericEntry("23:30")
-	d.clockBox = container.NewVBox(
-		container.NewBorder(nil, nil,
-			container.NewCenter(textLine("Local time (24-hour)", sizeBody, muted, true)), nil,
-			timeInput(d.clock)),
-		copyLine("If that time has already passed, the timer runs tomorrow."),
-	)
+	d.clockBox = container.NewBorder(nil, nil,
+		container.NewCenter(textLine("Local time (24h)", sizeBody, muted, true)), nil,
+		timeInput(d.clock))
 	d.clockBox.Hide()
 
 	d.errorLabel = widget.NewLabel("")
@@ -127,25 +126,23 @@ func (d *Desktop) build() {
 	d.estimate = widget.NewLabel("")
 	d.estimate.TextStyle.Bold = true
 	d.estimate.Wrapping = fyne.TextWrapWord
+	d.feedback = container.NewBorder(nil, nil,
+		container.NewCenter(textLine("Runs around", sizeCaption, muted, true)), nil, d.estimate)
 	for _, input := range []*widget.Entry{d.hours, d.minutes, d.seconds, d.clock} {
 		input.OnChanged = func(string) { d.refreshEstimate() }
 	}
 	actionPane := container.NewVBox(
-		textLine("Power timer", sizeHeading, ink, true),
-		textLine("Choose what your computer should do.", sizeBody, muted, false),
-		inset(actions, 4, 0),
+		textLine("Power action", sizeSection, ink, true),
+		actions,
 	)
-	timing := container.NewVBox(
-		textLine("Set the time", sizeSection, ink, true),
+	timing := container.New(layout.NewCustomPaddedVBoxLayout(3),
 		d.modeSelector(),
-		inset(container.NewVBox(d.durationBox, d.clockBox), 4, 0),
+		container.NewVBox(d.durationBox, d.clockBox),
 		rule(),
-		container.NewVBox(textLine("Estimated action time", sizeCaption, muted, true), d.estimate),
-		d.errorLabel,
+		container.NewStack(d.feedback, d.errorLabel),
 	)
-	footer := container.NewVBox(d.startButton, copyLine("You can cancel until the action begins."))
-	schedulePane := filledPanel(container.NewBorder(nil, footer, nil, nil, timing), surface, line, 14, 18)
-	d.idleView = inset(container.NewBorder(nil, nil, inset(actionPane, 0, 8), nil, schedulePane), 10, 16)
+	schedulePane := filledPanel(container.NewBorder(timing, d.startButton, nil, nil), surface, line, 6, 10)
+	d.idleView = inset(container.NewBorder(nil, nil, inset(actionPane, 0, 4), nil, schedulePane), 7, 10)
 
 	d.statusLabel = copyLine("Waiting for the scheduled time.")
 	d.runningTitle = textLine("Timer scheduled", sizeSection, ink, true)
@@ -154,7 +151,7 @@ func (d *Desktop) build() {
 	d.targetLabel = widget.NewLabel("")
 	d.targetLabel.TextStyle.Bold = true
 	ringSize := canvas.NewRectangle(color.Transparent)
-	ringSize.SetMinSize(fyne.NewSquareSize(238))
+	ringSize.SetMinSize(fyne.NewSquareSize(164))
 	track := canvas.NewArc(0, 360, .92, line)
 	d.progress = canvas.NewArc(0, 0, .92, accent)
 	ring := container.NewCenter(container.NewStack(ringSize, track, d.progress, container.NewCenter(container.NewVBox(
@@ -163,8 +160,8 @@ func (d *Desktop) build() {
 	d.cancel = widget.NewButtonWithIcon("Cancel timer", theme.CancelIcon(), d.cancelTimer)
 	summary := filledPanel(container.NewBorder(nil, d.cancel, nil, nil, container.NewVBox(
 		d.runningTitle, d.statusLabel, rule(), textLine("Scheduled for", sizeCaption, muted, true), d.targetLabel,
-	)), surface, line, 14, 18)
-	d.runningView = inset(container.NewBorder(nil, nil, inset(ring, 6, 24), nil, summary), 18, 24)
+	)), surface, line, 8, 12)
+	d.runningView = inset(container.NewBorder(nil, nil, inset(ring, 0, 14), nil, summary), 7, 10)
 	d.runningView.Hide()
 	d.window.SetContent(container.NewStack(background(), container.NewBorder(header, nil, nil, nil,
 		container.NewStack(d.idleView, d.runningView))))
@@ -366,12 +363,18 @@ func (d *Desktop) cancelTimer() {
 }
 
 func (d *Desktop) showError(message string) {
+	if d.errorLabel.Text == message {
+		return
+	}
 	d.errorLabel.SetText(message)
 	if message == "" {
 		d.errorLabel.Hide()
+		d.feedback.Show()
 	} else {
+		d.feedback.Hide()
 		d.errorLabel.Show()
 	}
+	d.window.Content().Refresh()
 }
 
 func (d *Desktop) modeSelector() fyne.CanvasObject {
@@ -397,7 +400,7 @@ func (d *Desktop) modeSelector() fyne.CanvasObject {
 	countdown.OnTapped = func() { selectMode(timer.ModeDuration) }
 	clock.OnTapped = func() { selectMode(timer.ModeClock) }
 	selectMode(timer.ModeDuration)
-	return filledPanel(container.NewGridWithColumns(2, countdown, clock), darkBackground(), line, 3, 4)
+	return filledPanel(container.NewGridWithColumns(2, countdown, clock), darkBackground(), line, 1, 3)
 }
 
 func (d *Desktop) toggleCompact() {
@@ -439,8 +442,8 @@ func field(label string, entry *widget.Entry, limit int) fyne.CanvasObject {
 	down := widget.NewButton("−", func() { step(-1) })
 	up.Importance, down.Importance = widget.LowImportance, widget.LowImportance
 	return container.NewVBox(
-		timeInput(entry),
-		container.NewBorder(nil, nil, down, up, container.NewCenter(textLine(label, sizeCaption, muted, true))),
+		container.NewCenter(textLine(label, sizeCaption, muted, true)),
+		container.NewBorder(nil, nil, down, up, timeInput(entry)),
 	)
 }
 

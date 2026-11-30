@@ -60,10 +60,14 @@ func TestViewsFitShorterWindows(t *testing.T) {
 	}
 
 	assertFits("delay mode", d.window, fullWidth, fullHeight)
+	d.showError("Enter a delay greater than zero.")
+	assertFits("delay mode with validation error", d.window, fullWidth, fullHeight)
+	d.showError("")
 	d.mode = timer.ModeClock
 	d.durationBox.Hide()
 	d.clockBox.Show()
 	d.refreshEstimate()
+	assertFits("clock-time mode", d.window, fullWidth, fullHeight)
 	d.showError("Enter a local time in HH:MM format.")
 	assertFits("clock-time mode with validation error", d.window, fullWidth, fullHeight)
 

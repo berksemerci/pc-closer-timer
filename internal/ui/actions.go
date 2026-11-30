@@ -7,6 +7,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
@@ -90,21 +91,22 @@ func (t *actionTile) CreateRenderer() fyne.WidgetRenderer {
 	background := canvas.NewRectangle(surface)
 	background.CornerRadius = 16
 	background.StrokeWidth = 1
-	background.SetMinSize(fyne.NewSize(252, 60))
+	background.SetMinSize(fyne.NewSize(188, 46))
 	chipColor := tinted(t.option.tone, 30)
 	chip := canvas.NewRectangle(chipColor)
 	chip.CornerRadius = 9
-	chip.SetMinSize(fyne.NewSquareSize(32))
+	chip.SetMinSize(fyne.NewSquareSize(28))
 	icon := actionGlyph(t.option, chipColor)
 	badge := container.NewStack(chip, container.NewCenter(icon))
 	marker := canvas.NewRectangle(color.Transparent)
-	marker.CornerRadius = 6
+	marker.CornerRadius = 4
 	marker.StrokeWidth = 1
-	marker.SetMinSize(fyne.NewSize(12, 12))
-	labels := container.NewVBox(textLine(t.option.title, sizeCardTitle, ink, true), textLine(t.option.detail, 12, muted, false))
+	marker.SetMinSize(fyne.NewSquareSize(8))
+	labels := container.New(layout.NewCustomPaddedVBoxLayout(2),
+		textLine(t.option.title, sizeCardTitle, ink, true), textLine(t.option.detail, sizeCaption, muted, false))
 	content := container.NewBorder(nil, nil, container.NewCenter(badge), container.NewCenter(marker),
 		labels)
-	stack := container.NewStack(background, inset(content, 8, 12))
+	stack := container.NewStack(background, inset(content, 5, 8))
 	renderer := &actionTileRenderer{
 		WidgetRenderer: widget.NewSimpleRenderer(stack),
 		tile:           t, background: background, marker: marker,
