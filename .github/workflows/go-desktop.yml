@@ -54,5 +54,9 @@ jobs:
       - name: Check timer and power races
         if: runner.os == 'Linux'
         run: go test -race ./internal/timer ./internal/scheduler ./internal/power
-      - name: Build the native desktop executable
+      - name: Build the Windows GUI executable
+        if: runner.os == 'Windows'
+        run: go build -trimpath -ldflags=-H=windowsgui -o dist-go/ ./cmd/pc-closer
+      - name: Build the native Linux or macOS executable
+        if: runner.os != 'Windows'
         run: go build -trimpath -o dist-go/ ./cmd/pc-closer

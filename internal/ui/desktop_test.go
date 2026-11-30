@@ -332,3 +332,31 @@ func TestTitleControlsAlignAndAboutFitsWithoutScroll(t *testing.T) {
 		t.Fatal("About close button did not dismiss its window")
 	}
 }
+
+type trayTestApp struct {
+	fyne.App
+	initialized bool
+	attached    fyne.Window
+}
+
+func (a *trayTestApp) SetSystemTrayMenu(*fyne.Menu) {
+	a.initialized = true
+}
+
+func (a *trayTestApp) SetSystemTrayWindow(window fyne.Window) {
+	if a.initialized {
+		a.attached = window
+	}
+}
+
+func (*trayTestApp) SetSystemTrayIcon(fyne.Resource) {}
+
+func TestTrayMenuIsInitializedBeforeBindingWindow(t *testing.T) {
+	app := &trayTestApp{App: test.NewApp()}
+	defer app.Quit()
+	app.Settings().SetTheme(Theme())
+	desktop := New(app, nil)
+	if app.attached != desktop.window {
+		t.Fatal("desktop window was bound before the tray menu was initialized")
+	}
+}

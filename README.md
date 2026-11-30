@@ -15,6 +15,12 @@ go build -o dist-go/ ./cmd/pc-closer
 
 The build produces `dist-go/pc-closer.exe` on Windows or `dist-go/pc-closer` on Linux and macOS.
 
+For a Windows executable that opens without a console:
+
+```powershell
+go build -ldflags=-H=windowsgui -o dist-go/pc-closer.exe ./cmd/pc-closer
+```
+
 ## Power actions
 
 Native power actions are disabled by default. The app can still schedule and cancel timers. To enable power actions on a computer you control, set `PC_CLOSER_ENABLE_POWER_ACTIONS=1` before launching it. The operating system's permissions still apply. Closing the app cancels pending work. Minimizing to the tray keeps the timer running.

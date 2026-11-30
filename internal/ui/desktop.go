@@ -14,7 +14,6 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
-	"github.com/berksemerci/pc-closer-timer/assets"
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
 )
 
@@ -173,8 +172,6 @@ func (d *Desktop) configureTray() {
 	if !ok {
 		return
 	}
-	desktopApp.SetSystemTrayIcon(assets.AppIcon)
-	desktopApp.SetSystemTrayWindow(d.window)
 	desktopApp.SetSystemTrayMenu(fyne.NewMenu("PC Closer",
 		fyne.NewMenuItem("Show PC Closer", func() {
 			window := d.window
@@ -186,6 +183,7 @@ func (d *Desktop) configureTray() {
 		}),
 		fyne.NewMenuItem("Quit", d.quit),
 	))
+	desktopApp.SetSystemTrayWindow(d.window)
 }
 
 func (d *Desktop) start() {
