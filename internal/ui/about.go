@@ -14,7 +14,7 @@ func (d *Desktop) showAbout() {
 		d.aboutWindow.RequestFocus()
 		return
 	}
-	window := d.app.NewWindow("About PC Closer")
+	window := createWindow(d.app, "About PC Closer")
 	d.aboutWindow = window
 	window.SetOnClosed(func() { d.aboutWindow = nil })
 	heading := filledPanel(container.NewBorder(nil, nil, nil, container.NewCenter(brandLogo(60)), container.NewVBox(
@@ -39,7 +39,8 @@ func (d *Desktop) showAbout() {
 	closeButton.Importance = widget.LowImportance
 	footer := inset(container.NewBorder(nil, nil, nil, closeButton,
 		aboutLink("Support on Buy Me a Coffee", "https://buymeacoffee.com/berksemerci")), 10, 20)
-	window.SetContent(container.NewBorder(nil, footer, nil, nil, container.NewVScroll(content)))
+	header := inset(newWindowTitle(window, "About"), 4, 20)
+	window.SetContent(container.NewBorder(header, footer, nil, nil, container.NewVScroll(content)))
 	window.Resize(fyne.NewSize(510, 550))
 	window.CenterOnScreen()
 	window.Show()

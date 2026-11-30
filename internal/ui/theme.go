@@ -75,15 +75,6 @@ func (t desktopTheme) Font(style fyne.TextStyle) fyne.Resource {
 	}
 }
 
-type numericTheme struct{ fyne.Theme }
-
-func (t numericTheme) Size(name fyne.ThemeSizeName) float32 {
-	if name == theme.SizeNameText {
-		return sizeNumeric
-	}
-	return t.Theme.Size(name)
-}
-
 func (t desktopTheme) Size(name fyne.ThemeSizeName) float32 {
 	switch name {
 	case theme.SizeNameText:

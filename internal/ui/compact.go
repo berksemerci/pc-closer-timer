@@ -23,7 +23,7 @@ type compactWidget struct {
 }
 
 func (d *Desktop) buildCompact() {
-	window := d.app.NewWindow("PC Closer · Widget")
+	window := createWindow(d.app, "PC Closer · Widget")
 	window.SetFixedSize(true)
 	window.SetPadded(false)
 	if native, ok := window.(desktop.Window); ok {
@@ -33,7 +33,7 @@ func (d *Desktop) buildCompact() {
 	view := &compactWidget{
 		status: widget.NewLabel("Ready"),
 		digits: textLine("00:00:00", sizeWidgetClock, ink, true),
-		cancel: newScheduleControl("×", "Cancel timer", false, d.cancelTimer),
+		cancel: newScheduleControl("■", "Cancel timer", false, d.cancelTimer),
 		full:   newScheduleControl("↗", "Open full view", false, d.toggleCompact),
 		fill:   canvas.NewRectangle(accent),
 		meter:  &meterLayout{},
@@ -48,12 +48,14 @@ func (d *Desktop) buildCompact() {
 	// Keep the expand button at the same position when Cancel is hidden.
 	cancelSpace := canvas.NewRectangle(color.Transparent)
 	cancelSpace.SetMinSize(view.cancel.MinSize())
-	row := container.NewBorder(nil, nil, container.NewCenter(view.digits),
-		container.NewHBox(container.NewStack(cancelSpace, view.cancel), view.full), view.status)
+	minimize, close := d.windowButtons(window)
+	row := container.NewBorder(nil, nil, newWindowDragArea(window, container.NewCenter(view.digits)),
+		container.NewHBox(container.NewStack(cancelSpace, view.cancel), view.full, minimize, close), view.status)
 	content := container.NewBorder(nil, view.progress, nil, nil, row)
 	window.SetContent(container.NewStack(background(), inset(content, 3, 8)))
 	window.Resize(fyne.NewSize(compactWidth, compactHeight))
 	window.CenterOnScreen()
+	window.SetCloseIntercept(d.quit)
 	d.compactWindow, d.widgetView = window, view
 }
 
@@ -80,7 +82,7 @@ func (c *compactWidget) refresh(snapshot timer.Snapshot, digits string, fraction
 		if snapshot.Phase == timer.PhaseComplete {
 			c.cancel.setCaption("✓", "Dismiss timer")
 		} else {
-			c.cancel.setCaption("×", "Cancel timer")
+			c.cancel.setCaption("■", "Cancel timer")
 		}
 		c.cancel.Show()
 	} else {

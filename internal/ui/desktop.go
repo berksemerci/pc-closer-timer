@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 	"image/color"
-	"strconv"
-	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -23,7 +21,7 @@ import (
 const (
 	fullWidth     = 624
 	fullHeight    = 276
-	compactWidth  = 272
+	compactWidth  = 320
 	compactHeight = 52
 )
 
@@ -33,6 +31,7 @@ type Desktop struct {
 	engine *timer.Engine
 
 	cancelUpdates context.CancelFunc
+	closing       bool
 	compact       bool
 	compactWindow fyne.Window
 	aboutWindow   fyne.Window
@@ -40,10 +39,12 @@ type Desktop struct {
 	action      timer.Action
 	mode        timer.Mode
 	startButton *widget.Button
-	hours       *widget.Entry
-	minutes     *widget.Entry
-	seconds     *widget.Entry
-	clock       *widget.Entry
+	hours       *numberStepper
+	minutes     *numberStepper
+	seconds     *numberStepper
+	clockHour   int
+	clockMinute int
+	clock       *scheduleControl
 	durationBox *fyne.Container
 	clockBox    *fyne.Container
 	errorLabel  *widget.Label
@@ -62,7 +63,7 @@ type Desktop struct {
 }
 
 func New(app fyne.App, engine *timer.Engine) *Desktop {
-	window := app.NewWindow("PC Closer")
+	window := createWindow(app, "PC Closer")
 	window.Resize(fyne.NewSize(fullWidth, fullHeight))
 	window.SetFixedSize(true)
 	window.CenterOnScreen()
@@ -71,7 +72,7 @@ func New(app fyne.App, engine *timer.Engine) *Desktop {
 	d := &Desktop{app: app, window: window, engine: engine}
 	d.build()
 	d.configureTray()
-	window.SetCloseIntercept(window.Hide)
+	window.SetCloseIntercept(d.quit)
 	return d
 }
 
@@ -89,14 +90,12 @@ func (d *Desktop) Close() {
 }
 
 func (d *Desktop) build() {
-	logo := brandLogo(22)
-	brand := container.NewHBox(logo, container.NewCenter(textLine("PC Closer", sizeCardTitle, ink, true)))
 	widgetToggle := widget.NewButtonWithIcon("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
 	about := widget.NewButtonWithIcon("About", theme.InfoIcon(), d.showAbout)
 	widgetToggle.Importance = widget.LowImportance
 	about.Importance = widget.LowImportance
 	header := container.NewVBox(
-		inset(container.NewBorder(nil, nil, brand, container.NewHBox(widgetToggle, about)), 1, 14),
+		inset(d.titleBar(d.window, "PC Closer", widgetToggle, about), 1, 14),
 		rule(),
 	)
 	d.action = timer.ActionShutdown
@@ -104,16 +103,19 @@ func (d *Desktop) build() {
 	d.startButton.Importance = widget.HighImportance
 	actions := d.actionCards()
 
-	d.hours = numericEntry("01")
-	d.minutes = numericEntry("30")
-	d.seconds = numericEntry("00")
+	d.hours = newNumberStepper("Hours", 1, 99, d.refreshEstimate)
+	d.minutes = newNumberStepper("Minutes", 30, 59, d.refreshEstimate)
+	d.seconds = newNumberStepper("Seconds", 0, 59, d.refreshEstimate)
 	d.durationBox = container.NewGridWithColumns(3,
-		field("HOURS", d.hours, 99), field("MINUTES", d.minutes, 59), field("SECONDS", d.seconds, 59),
+		d.hours.content, d.minutes.content, d.seconds.content,
 	)
-	d.clock = numericEntry("23:30")
-	d.clockBox = container.NewHBox(
+	d.clockHour, d.clockMinute = 23, 30
+	d.clock = newScheduleControl("23:30", "Choose local time, 23:30", false, d.openClockPicker)
+	d.clock.timeDisplay = true
+	d.clockBox = container.NewBorder(nil, nil, container.NewCenter(container.NewHBox(
 		container.NewCenter(textLine("Local time (24h)", sizeBody, muted, true)),
-		timeInput(d.clock, 90))
+		d.clock,
+	)), nil)
 	d.clockBox.Hide()
 
 	d.errorLabel = widget.NewLabel("")
@@ -125,9 +127,6 @@ func (d *Desktop) build() {
 	d.estimate.Wrapping = fyne.TextWrapWord
 	d.feedback = container.NewBorder(nil, nil,
 		container.NewCenter(textLine("Runs around", sizeCaption, muted, true)), nil, d.estimate)
-	for _, input := range []*widget.Entry{d.hours, d.minutes, d.seconds, d.clock} {
-		input.OnChanged = func(string) { d.refreshEstimate() }
-	}
 	actionPane := container.NewVBox(
 		textLine("Power action", sizeSection, ink, true),
 		actions,
@@ -138,7 +137,7 @@ func (d *Desktop) build() {
 	formSpace.SetMinSize(formSize)
 	timing := container.New(layout.NewCustomPaddedVBoxLayout(3),
 		modeSelector,
-		container.NewStack(formSpace, container.NewVBox(d.durationBox, d.clockBox)),
+		container.NewStack(formSpace, d.durationBox, d.clockBox),
 		rule(),
 		container.NewStack(d.feedback, d.errorLabel),
 	)
@@ -184,19 +183,13 @@ func (d *Desktop) configureTray() {
 			window.Show()
 			window.RequestFocus()
 		}),
-		fyne.NewMenuItem("Quit", d.app.Quit),
+		fyne.NewMenuItem("Quit", d.quit),
 	))
 }
 
 func (d *Desktop) start() {
 	d.showError("")
-	request, err := d.scheduleRequest()
-	if err != nil {
-		d.showError(err.Error())
-		return
-	}
-
-	snapshot, err := d.engine.Start(context.Background(), request)
+	snapshot, err := d.engine.Start(context.Background(), d.scheduleRequest())
 	if err != nil {
 		d.showError(err.Error())
 		return
@@ -204,40 +197,21 @@ func (d *Desktop) start() {
 	d.refresh(snapshot)
 }
 
-func (d *Desktop) scheduleRequest() (timer.Request, error) {
+func (d *Desktop) scheduleRequest() timer.Request {
 	request := timer.Request{Action: d.action, Mode: d.mode}
 	if d.mode == timer.ModeClock {
-		hour, minute, err := parseClock(d.clock.Text)
-		request.Hour, request.Minute = hour, minute
-		return request, err
+		request.Hour, request.Minute = d.clockHour, d.clockMinute
+	} else {
+		request.Duration = time.Duration(d.hours.value)*time.Hour + time.Duration(d.minutes.value)*time.Minute +
+			time.Duration(d.seconds.value)*time.Second
 	}
-	fields := []struct {
-		entry *widget.Entry
-		limit int
-		name  string
-		unit  time.Duration
-	}{
-		{d.hours, 99, "Hours", time.Hour},
-		{d.minutes, 59, "Minutes", time.Minute},
-		{d.seconds, 59, "Seconds", time.Second},
-	}
-	for _, field := range fields {
-		value, err := boundedNumber(field.entry.Text, field.limit, field.name)
-		if err != nil {
-			return request, err
-		}
-		request.Duration += time.Duration(value) * field.unit
-	}
-	return request, nil
+	return request
 }
 
 func (d *Desktop) refreshEstimate() {
-	request, err := d.scheduleRequest()
-	value := "Enter a valid time to preview."
-	if err == nil {
-		if target, err := request.TargetAt(time.Now()); err == nil {
-			value = target.Format("Mon, Jan 2 · 15:04")
-		}
+	value := "Choose a delay greater than zero."
+	if target, err := d.scheduleRequest().TargetAt(time.Now()); err == nil {
+		value = target.Format("Mon, Jan 2 · 15:04")
 	}
 	if d.estimate.Text != value {
 		d.estimate.SetText(value)
@@ -357,7 +331,7 @@ func (d *Desktop) modeSelector() fyne.CanvasObject {
 			d.clockBox.Hide()
 			d.durationBox.Show()
 		}
-		d.clock.Refresh()
+		d.showError("")
 		d.refreshEstimate()
 		d.window.Content().Refresh()
 	}
@@ -379,64 +353,14 @@ func (d *Desktop) toggleCompact() {
 	if desktopApp, ok := d.app.(desktop.App); ok {
 		desktopApp.SetSystemTrayWindow(current)
 	}
-	current.SetCloseIntercept(current.Hide)
+	current.SetCloseIntercept(d.quit)
 	current.Show()
 	current.RequestFocus()
 	previous.Hide()
 }
 
-func numericEntry(value string) *widget.Entry {
-	entry := widget.NewEntry()
-	entry.TextStyle.Monospace = true
-	entry.SetText(value)
-	return entry
-}
-
-func timeInput(entry *widget.Entry, width float32) fyne.CanvasObject {
-	bounds := canvas.NewRectangle(color.Transparent)
-	bounds.SetMinSize(fyne.NewSize(width, 0))
-	return container.NewStack(bounds, container.NewThemeOverride(entry, numericTheme{Theme()}))
-}
-
-func field(label string, entry *widget.Entry, limit int) fyne.CanvasObject {
-	step := func(delta int) {
-		value, _ := strconv.Atoi(strings.TrimSpace(entry.Text))
-		entry.SetText(fmt.Sprintf("%02d", max(0, min(limit, value+delta))))
-	}
-	up := newScheduleControl("+", "Increase "+strings.ToLower(label), false, func() { step(1) })
-	down := newScheduleControl("−", "Decrease "+strings.ToLower(label), false, func() { step(-1) })
-	return container.NewVBox(
-		container.NewCenter(textLine(label, sizeCaption, muted, true)),
-		container.NewCenter(container.NewHBox(down, timeInput(entry, 48), up)),
-	)
-}
-
 func background() fyne.CanvasObject {
 	return canvas.NewRectangle(darkBackground())
-}
-
-func boundedNumber(value string, maximum int, label string) (int, error) {
-	number, err := strconv.Atoi(strings.TrimSpace(value))
-	if err != nil || number < 0 || number > maximum {
-		return 0, fmt.Errorf("%s must be between 0 and %d", label, maximum)
-	}
-	return number, nil
-}
-
-func parseClock(value string) (int, int, error) {
-	parts := strings.Split(strings.TrimSpace(value), ":")
-	if len(parts) != 2 {
-		return 0, 0, fmt.Errorf("enter a local time in HH:MM format")
-	}
-	hour, err := boundedNumber(parts[0], 23, "Hours")
-	if err != nil {
-		return 0, 0, err
-	}
-	minute, err := boundedNumber(parts[1], 59, "Minutes")
-	if err != nil {
-		return 0, 0, err
-	}
-	return hour, minute, nil
 }
 
 func formatDuration(value time.Duration) string {

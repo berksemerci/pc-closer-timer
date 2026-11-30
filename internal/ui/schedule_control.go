@@ -17,6 +17,7 @@ type scheduleControl struct {
 	widget.Button
 	accessibleName string
 	isMode         bool
+	timeDisplay    bool
 	selected       bool
 	hovered        bool
 	focused        bool
@@ -135,7 +136,12 @@ func (c *scheduleControl) CreateRenderer() fyne.WidgetRenderer {
 		back.SetMinSize(fyne.NewSize(118, 30))
 		size = sizeBody
 	}
+	if c.timeDisplay {
+		back.SetMinSize(fyne.NewSize(90, 34))
+		size = sizeNumeric
+	}
 	label := textLine(c.Text, size, ink, true)
+	label.TextStyle.Monospace = c.timeDisplay
 	content := container.NewStack(back, container.NewCenter(label))
 	renderer := &scheduleControlRenderer{
 		WidgetRenderer: widget.NewSimpleRenderer(content), control: c, back: back, label: label,
@@ -157,9 +163,15 @@ func (r *scheduleControlRenderer) Refresh() {
 	r.back.StrokeColor = color.Transparent
 	r.label.Text = c.Text
 	r.label.Color = muted
+	if c.timeDisplay {
+		r.back.FillColor, r.back.StrokeColor, r.label.Color = darkBackground(), line, ink
+	}
 	if c.hovered {
 		r.back.FillColor = surface
 		r.label.Color = ink
+		if c.timeDisplay {
+			r.back.StrokeColor = accent
+		}
 	}
 	if c.emphasis > 0 {
 		strength := uint16(76 * c.emphasis)

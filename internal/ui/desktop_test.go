@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -10,18 +11,6 @@ import (
 
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
 )
-
-func TestParseClock(t *testing.T) {
-	hour, minute, err := parseClock("23:30")
-	if err != nil || hour != 23 || minute != 30 {
-		t.Fatalf("parseClock = %d:%d, %v", hour, minute, err)
-	}
-	for _, input := range []string{"24:00", "12:60", "noon", "1:2:3"} {
-		if _, _, err := parseClock(input); err == nil {
-			t.Fatalf("parseClock(%q) succeeded", input)
-		}
-	}
-}
 
 func TestActionTilesActivateByPointerAndKeyboard(t *testing.T) {
 	app := test.NewApp()
@@ -68,8 +57,6 @@ func TestViewsFitShorterWindows(t *testing.T) {
 	d.clockBox.Show()
 	d.refreshEstimate()
 	assertFits("clock-time mode", d.window, fullWidth, fullHeight)
-	d.showError("Enter a local time in HH:MM format.")
-	assertFits("clock-time mode with validation error", d.window, fullWidth, fullHeight)
 
 	snapshot := timer.Snapshot{
 		Action: timer.ActionShutdown, Phase: timer.PhaseWarning,
@@ -92,18 +79,14 @@ func TestTimingControlsKeepSelectionAndGeometry(t *testing.T) {
 	content := d.window.Content()
 	content.Resize(fyne.NewSize(fullWidth, fullHeight))
 	controls := map[string]*scheduleControl{}
-	var findControls func(fyne.CanvasObject)
-	findControls = func(obj fyne.CanvasObject) {
-		switch item := obj.(type) {
-		case *scheduleControl:
+	walkContents(content, func(obj fyne.CanvasObject) {
+		if item, ok := obj.(*scheduleControl); ok {
 			controls[item.accessibleName] = item
-		case *fyne.Container:
-			for _, child := range item.Objects {
-				findControls(child)
-			}
 		}
-	}
-	findControls(content)
+		if _, editable := obj.(*widget.Entry); editable {
+			t.Error("timing controls must have no editable text entry")
+		}
+	})
 	minus, plus := controls["Decrease minutes"], controls["Increase minutes"]
 	delay, clock := controls["After a delay"], controls["At a clock time"]
 	if minus == nil || plus == nil || delay == nil || clock == nil {
@@ -111,19 +94,19 @@ func TestTimingControlsKeepSelectionAndGeometry(t *testing.T) {
 	}
 
 	size := plus.Size()
-	if d.minutes.Size().Width > 55 {
-		t.Fatalf("minute input is wider than the compact design: %v", d.minutes.Size())
+	if d.minutes.readout.Size().Width > 55 {
+		t.Fatalf("minute input is wider than the compact design: %v", d.minutes.readout.Size())
 	}
 	test.Tap(plus)
 	test.Tap(plus)
 	minus.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace})
-	if d.minutes.Text != "31" || plus.Size() != size || plus.emphasis != 0 || plus.animation != nil {
-		t.Fatalf("step feedback changed geometry or failed to settle (minutes %s, size %v)", d.minutes.Text, plus.Size())
+	if d.minutes.value != 31 || d.minutes.digits.Text != "31" || plus.Size() != size || plus.emphasis != 0 || plus.animation != nil {
+		t.Fatalf("step feedback changed geometry or failed to settle (minutes %d, size %v)", d.minutes.value, plus.Size())
 	}
-	d.minutes.SetText("59")
+	d.minutes.setValue(59)
 	test.Tap(plus)
-	if d.minutes.Text != "59" {
-		t.Fatalf("minutes exceeded their upper bound: %s", d.minutes.Text)
+	if d.minutes.value != 59 {
+		t.Fatalf("minutes exceeded their upper bound: %d", d.minutes.value)
 	}
 
 	feedbackPosition := app.Driver().AbsolutePositionForObject(d.feedback)
@@ -137,12 +120,127 @@ func TestTimingControlsKeepSelectionAndGeometry(t *testing.T) {
 	if d.clock.Size().Width > 100 {
 		t.Fatalf("clock input is wider than the compact design: %v", d.clock.Size())
 	}
+	position := app.Driver().AbsolutePositionForObject(d.clock)
+	readout := app.Driver().AbsolutePositionForObject(d.clockBox)
+	if position.X >= readout.X+d.clockBox.Size().Width/2 ||
+		abs(position.Y+d.clock.Size().Height/2-readout.Y-d.clockBox.Size().Height/2) > 1 {
+		t.Fatalf("clock control is not left-aligned and vertically centered: %v", position)
+	}
 	if got := app.Driver().AbsolutePositionForObject(d.feedback); got != feedbackPosition {
 		t.Fatalf("switching modes moved the feedback from %v to %v", feedbackPosition, got)
 	}
 	delay.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
 	if d.mode != timer.ModeDuration || !delay.selected || clock.selected || !d.durationBox.Visible() || d.clockBox.Visible() {
 		t.Fatal("keyboard activation did not restore the delay form")
+	}
+}
+
+func abs(value float32) float32 { return max(value, -value) }
+
+func walkContents(obj fyne.CanvasObject, visit func(fyne.CanvasObject)) {
+	visit(obj)
+	if group, ok := obj.(*fyne.Container); ok {
+		for _, child := range group.Objects {
+			walkContents(child, visit)
+		}
+	}
+}
+
+func TestClockPickerAppliesOrDiscardsChanges(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Settings().SetTheme(Theme())
+	d := New(app, nil)
+	d.mode = timer.ModeClock
+	selectTime := func(confirm bool) {
+		popup := d.newClockPicker()
+		popup.Show()
+		var hourDown, minuteUp *scheduleControl
+		var cancel, apply *widget.Button
+		walkContents(popup.Content, func(object fyne.CanvasObject) {
+			switch item := object.(type) {
+			case *scheduleControl:
+				switch item.AccessibilityLabel() {
+				case "Decrease hours":
+					hourDown = item
+				case "Increase minutes":
+					minuteUp = item
+				}
+			case *widget.Button:
+				switch item.Text {
+				case "Cancel":
+					cancel = item
+				case "Use time":
+					apply = item
+				}
+			case *widget.Entry:
+				t.Error("clock picker must have no editable text entry")
+			}
+		})
+		if hourDown == nil || minuteUp == nil || cancel == nil || apply == nil {
+			t.Fatal("clock picker is missing controls")
+		}
+		test.Tap(hourDown)
+		test.Tap(minuteUp)
+		if confirm {
+			test.Tap(apply)
+		} else {
+			test.Tap(cancel)
+		}
+		if popup.Visible() {
+			t.Fatal("the picker did not close")
+		}
+	}
+	selectTime(false)
+	if d.clock.Text != "23:30" || d.scheduleRequest().Hour != 23 || d.scheduleRequest().Minute != 30 {
+		t.Fatal("cancel changed the schedule")
+	}
+	selectTime(true)
+	if d.clock.Text != "22:31" || d.scheduleRequest().Hour != 22 || d.scheduleRequest().Minute != 31 {
+		t.Fatal("the confirmed time did not reach the schedule")
+	}
+}
+
+type quitTestScheduler struct {
+	queued    func()
+	cancelled bool
+	stopped   bool
+}
+
+func (s *quitTestScheduler) Schedule(_ time.Time, task func()) (timer.Cancellation, error) {
+	s.queued = task
+	return s, nil
+}
+
+func (s *quitTestScheduler) Cancel()   { s.cancelled = true }
+func (s *quitTestScheduler) Shutdown() { s.stopped = true }
+
+type quitTestClock struct{ now time.Time }
+
+func (c *quitTestClock) Now() time.Time { return c.now }
+
+func TestMinimizeKeepsScheduleAndQuitCancelsIt(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Settings().SetTheme(Theme())
+	scheduler := &quitTestScheduler{}
+	clock := &quitTestClock{now: time.Now()}
+	// A nil power service here makes any accidental execution fail the test.
+	engine := timer.NewEngine(clock, scheduler, nil)
+	d := New(app, engine)
+	if _, err := engine.Start(context.Background(), d.scheduleRequest()); err != nil {
+		t.Fatal(err)
+	}
+	minimize, close := d.windowButtons(d.window)
+	test.Tap(minimize)
+	if !engine.Snapshot().Active() || scheduler.cancelled {
+		t.Fatal("minimize cancelled the timer")
+	}
+	test.Tap(close)
+	clock.now = clock.now.Add(2 * time.Hour)
+	scheduler.queued()
+	if engine.Snapshot().Active() || !scheduler.cancelled || !scheduler.stopped {
+		t.Fatal("quit left timer work pending")
 	}
 }
 
