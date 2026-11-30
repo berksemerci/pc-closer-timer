@@ -1,71 +1,36 @@
 # PC Closer
 
-Windows, Linux ve macOS için modern kapatma, yeniden başlatma ve uyku zamanlayıcısı.
+PC Closer is a desktop timer for shutting down, restarting, or putting a computer to sleep. It can run an action after a delay or at a local clock time. The compact widget shows the countdown, and the system tray can restore the hidden window.
 
-## Teknoloji
+The current app is written in Go with [Fyne](https://fyne.io/) and [Codnect](https://github.com/codnect) components. Procyon manages startup and shutdown, Chrono schedules actions, and Logy handles logging. Inter and JetBrains Mono are embedded for offline use.
 
-- Tauri 2 ve Rust sistem katmanı
-- React 19 ve TypeScript arayüzü
-- Vite üretim derlemesi
-- Çevrimdışı Manrope ve DM Sans fontları
+## Build and run
 
-## Özellikler
+Install a supported Go release (the module minimum is Go 1.24) and the [Fyne desktop prerequisites](https://docs.fyne.io/started/quick/). Windows needs a C compiler such as MinGW-w64 on PATH, macOS needs the Xcode command-line tools, and Linux needs graphics development headers.
 
-- Saat, dakika ve saniye üzerinden geri sayım
-- Belirli bir sistem saatinde zamanlama
-- Kapatma, yeniden başlatma ve uyku eylemleri
-- Son 10 saniyede belirgin güvenlik uyarısı
-- Sistem tepsisine gizlenme
-- Her zaman üstte kompakt widget modu
-- Özel, çerçevesiz ve modern masaüstü arayüzü
-
-## Geliştirme
-
-```bash
-npm install
-npm run tauri dev
+```sh
+go run ./cmd/pc-closer
+go build -o dist-go/ ./cmd/pc-closer
 ```
 
-Yalnızca arayüzü tarayıcıda incelemek için:
+The build produces `dist-go/pc-closer.exe` on Windows or `dist-go/pc-closer` on Linux and macOS.
 
-```bash
-npm run dev
+## Power actions
+
+Native power actions are disabled by default. The app can still schedule and cancel timers. To enable power actions on a computer you control, set `PC_CLOSER_ENABLE_POWER_ACTIONS=1` before launching it. The operating system's permissions still apply. Closing the app cancels pending work. Minimizing to the tray keeps the timer running.
+
+## Development checks
+
+```sh
+go test -tags ci ./...
+go test ./...
+go vet ./...
 ```
 
-Üretim arayüz derlemesi:
+`-tags ci` uses Fyne's headless driver. The untagged test and build commands use the native desktop toolchain. Use fake power services for tests.
 
-```bash
-npm run build
-```
+The Tauri/Rust/React application remains in the repository for migration comparisons. Its build regenerates the files under `src-tauri/gen/schemas/`. Refer to the [original README](https://github.com/berksemerci/pc-closer-timer/blob/c64c83347f7fe832bcb5e3f5dc983c390a2d9cd8/README.md) to run the legacy version.
 
-Platforma özel uygulama paketleri ilgili işletim sisteminde üretilir:
+## Licenses
 
-```bash
-npm run tauri build
-```
-
-Linux geliştirme ortamında Tauri'nin WebKitGTK ve sistem tepsisi geliştirme
-paketlerinin kurulu olması gerekir.
-
-Ubuntu/Debian üzerinde bir kez çalıştırın:
-
-```bash
-sudo apt update
-sudo apt install libwebkit2gtk-4.1-dev build-essential curl wget file \
-  libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-```
-
-Ardından uygulamayı paketleyin:
-
-```bash
-npm run tauri build
-```
-
-## Sistem işlemleri
-
-- Windows: `shutdown` ve Power Profile API köprüsü
-- Linux: `systemctl poweroff`, `reboot`, `suspend`
-- macOS: System Events üzerinden yerel güç işlemleri
-
-Rust katmanı yalnızca üç sabit eylemi kabul eder; arayüzden serbest biçimli komut
-çalıştırılamaz.
+There is no published project license. The bundled font notices are in [assets/fonts](assets/fonts). The major dependencies have their own licenses.

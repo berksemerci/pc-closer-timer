@@ -1,6 +1,8 @@
 node_modules/
 dist/
+dist-go/
 src-tauri/target/
+/src-tauri/gen/schemas/
 *.log
 .DS_Store
 .idea/

@@ -1,1 +1,0 @@
-{"default":{"identifier":"default","description":"PC Closer ana pencere izinleri","local":true,"windows":["main"],"permissions":["core:default","core:window:allow-minimize","core:window:allow-hide","core:window:allow-set-size","core:window:allow-set-always-on-top","core:window:allow-center"]}}
