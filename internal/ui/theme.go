@@ -120,10 +120,6 @@ func rule() fyne.CanvasObject {
 	return divider
 }
 
-func panel(content fyne.CanvasObject) fyne.CanvasObject {
-	return filledPanel(content, surface, line, 8, 12)
-}
-
 func filledPanel(content fyne.CanvasObject, fill, border color.Color, vertical, horizontal float32) fyne.CanvasObject {
 	background := canvas.NewRectangle(fill)
 	background.CornerRadius = 18

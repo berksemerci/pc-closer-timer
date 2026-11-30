@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
@@ -254,6 +255,11 @@ func TestCompactWidgetShowsProgressAndActionState(t *testing.T) {
 	view := d.widgetView
 	fullPosition := app.Driver().AbsolutePositionForObject(view.full)
 	target := time.Date(2026, time.November, 30, 23, 30, 0, 0, time.Local)
+	d.refresh(timer.Snapshot{Action: timer.ActionShutdown, Phase: timer.PhaseRunning,
+		Initial: time.Minute, Remaining: 40 * time.Second, Target: target})
+	if view.status.Text != "Shut down" || view.status.Size().Width < view.status.MinSize().Width {
+		t.Fatal("the shutdown label does not fit in the widget")
+	}
 	d.refresh(timer.Snapshot{
 		Action: timer.ActionSleep, Phase: timer.PhaseWarning,
 		Initial: 40 * time.Second, Remaining: 8 * time.Second, Target: target,
@@ -273,5 +279,56 @@ func TestCompactWidgetShowsProgressAndActionState(t *testing.T) {
 	}
 	if !view.full.Visible() || app.Driver().AbsolutePositionForObject(view.full) != fullPosition {
 		t.Fatal("full-view control moved or disappeared after cancelling")
+	}
+}
+
+func TestTitleControlsAlignAndAboutFitsWithoutScroll(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Settings().SetTheme(Theme())
+	d := New(app, nil)
+	d.window.Content().Resize(fyne.NewSize(fullWidth, fullHeight))
+	found := 0
+	walkContents(d.window.Content(), func(object fyne.CanvasObject) {
+		control, ok := object.(*scheduleControl)
+		if !ok {
+			return
+		}
+		switch control.accessibleName {
+		case "Widget", "About", "Minimize to system tray", "Quit and cancel any scheduled action":
+			found++
+			if position := app.Driver().AbsolutePositionForObject(control); position.Y != 4 || control.Size().Height != 30 {
+				t.Errorf("%s is not aligned with the title controls: position %v, size %v",
+					control.accessibleName, position, control.Size())
+			}
+		}
+	})
+	if found != 4 {
+		t.Fatalf("expected four aligned title controls, found %d", found)
+	}
+
+	d.showAbout()
+	content := d.aboutWindow.Content()
+	content.Resize(fyne.NewSize(aboutWidth, aboutHeight))
+	if minimum := content.MinSize(); minimum.Width > aboutWidth || minimum.Height > aboutHeight {
+		t.Fatalf("About content does not fit: %v", minimum)
+	}
+	var closeAbout *scheduleControl
+	walkContents(content, func(object fyne.CanvasObject) {
+		switch item := object.(type) {
+		case *container.Scroll:
+			t.Error("About contains a scroll container")
+		case *scheduleControl:
+			if item.accessibleName == "Close About" {
+				closeAbout = item
+			}
+		}
+	})
+	if closeAbout == nil || app.Driver().AbsolutePositionForObject(closeAbout).Y > 10 {
+		t.Fatal("About close button is missing from the title row")
+	}
+	test.Tap(closeAbout)
+	if d.aboutWindow != nil {
+		t.Fatal("About close button did not dismiss its window")
 	}
 }

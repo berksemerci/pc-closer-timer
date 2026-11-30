@@ -20,7 +20,7 @@ import (
 
 const (
 	fullWidth     = 624
-	fullHeight    = 276
+	fullHeight    = 256
 	compactWidth  = 320
 	compactHeight = 52
 )
@@ -90,12 +90,10 @@ func (d *Desktop) Close() {
 }
 
 func (d *Desktop) build() {
-	widgetToggle := widget.NewButtonWithIcon("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
-	about := widget.NewButtonWithIcon("About", theme.InfoIcon(), d.showAbout)
-	widgetToggle.Importance = widget.LowImportance
-	about.Importance = widget.LowImportance
-	header := container.NewVBox(
-		inset(d.titleBar(d.window, "PC Closer", widgetToggle, about), 1, 14),
+	widgetToggle := newToolbarControl("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
+	about := newToolbarControl("About", theme.InfoIcon(), d.showAbout)
+	header := container.New(layout.NewCustomPaddedVBoxLayout(4),
+		inset(d.titleBar(d.window, "PC Closer", widgetToggle, about), 4, 14),
 		rule(),
 	)
 	d.action = timer.ActionShutdown
@@ -141,7 +139,7 @@ func (d *Desktop) build() {
 		rule(),
 		container.NewStack(d.feedback, d.errorLabel),
 	)
-	schedulePane := filledPanel(container.NewBorder(timing, d.startButton, nil, nil), surface, line, 6, 10)
+	schedulePane := filledPanel(container.NewBorder(timing, d.startButton, nil, nil), surface, line, 5, 10)
 	d.idleView = inset(container.NewBorder(nil, nil, inset(actionPane, 0, 4), nil, schedulePane), 7, 10)
 
 	d.statusLabel = copyLine("Waiting for the scheduled time.")

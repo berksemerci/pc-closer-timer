@@ -18,6 +18,7 @@ type scheduleControl struct {
 	accessibleName string
 	isMode         bool
 	timeDisplay    bool
+	toolbarIcon    fyne.Resource
 	selected       bool
 	hovered        bool
 	focused        bool
@@ -29,6 +30,12 @@ func newScheduleControl(label, accessibleName string, isMode bool, action func()
 	control := &scheduleControl{accessibleName: accessibleName, isMode: isMode}
 	control.Text, control.OnTapped = label, action
 	control.ExtendBaseWidget(control)
+	return control
+}
+
+func newToolbarControl(label string, icon fyne.Resource, action func()) *scheduleControl {
+	control := newScheduleControl(label, label, false, action)
+	control.toolbarIcon = icon
 	return control
 }
 
@@ -140,9 +147,19 @@ func (c *scheduleControl) CreateRenderer() fyne.WidgetRenderer {
 		back.SetMinSize(fyne.NewSize(90, 34))
 		size = sizeNumeric
 	}
+	if c.toolbarIcon != nil {
+		size = sizeBody
+	}
 	label := textLine(c.Text, size, ink, true)
 	label.TextStyle.Monospace = c.timeDisplay
-	content := container.NewStack(back, container.NewCenter(label))
+	var face fyne.CanvasObject = label
+	if c.toolbarIcon != nil {
+		icon := canvas.NewImageFromResource(c.toolbarIcon)
+		icon.FillMode = canvas.ImageFillContain
+		icon.SetMinSize(fyne.NewSquareSize(14))
+		face = inset(container.NewHBox(icon, container.NewCenter(label)), 0, 8)
+	}
+	content := container.NewStack(back, container.NewCenter(face))
 	renderer := &scheduleControlRenderer{
 		WidgetRenderer: widget.NewSimpleRenderer(content), control: c, back: back, label: label,
 	}

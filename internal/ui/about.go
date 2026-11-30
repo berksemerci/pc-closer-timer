@@ -5,8 +5,11 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 )
+
+const aboutWidth, aboutHeight = 490, 360
 
 func (d *Desktop) showAbout() {
 	if d.aboutWindow != nil {
@@ -16,32 +19,35 @@ func (d *Desktop) showAbout() {
 	}
 	window := createWindow(d.app, "About PC Closer")
 	d.aboutWindow = window
+	window.SetPadded(false)
+	window.SetFixedSize(true)
 	window.SetOnClosed(func() { d.aboutWindow = nil })
-	heading := filledPanel(container.NewBorder(nil, nil, nil, container.NewCenter(brandLogo(60)), container.NewVBox(
-		textLine("About PC Closer", sizeHeading, ink, true),
-		textLine("A desktop utility by Berk Semerci", sizeBody, muted, false),
-	)), tinted(accent, 22), line, 15, 16)
-	content := inset(container.NewVBox(
+	heading := filledPanel(container.NewBorder(nil, nil, nil, container.NewCenter(brandLogo(42)),
+		container.New(layout.NewCustomPaddedVBoxLayout(2),
+			textLine("PC Closer", sizeSection, ink, true),
+			textLine("A desktop utility by Berk Semerci", 12, muted, false),
+		)), tinted(accent, 22), line, 8, 12)
+	content := inset(container.New(layout.NewCustomPaddedVBoxLayout(8),
 		heading,
-		copyLine("Schedule a shutdown, restart, or sleep using a countdown or a local clock time. The compact widget keeps your timer visible while you work."),
-		panel(container.NewVBox(
-			textLine("Built with Go, Fyne, and Codnect", sizeCardTitle, ink, true),
-			copyLine("Procyon manages the application lifecycle, Chrono schedules actions, and Logy handles logging."),
-			aboutLink("Codnect on GitHub", "https://github.com/codnect"),
-			copyLine("The legacy app in this repository uses Rust, TypeScript, HTML, and CSS."),
-		)),
-		panel(container.NewVBox(
+		textLine("Schedule a shutdown, restart, or sleep. Follow it in the compact widget.", 12, muted, false),
+		filledPanel(container.New(layout.NewCustomPaddedVBoxLayout(3),
+			container.NewBorder(nil, nil, container.NewCenter(textLine("Built with Go, Fyne, and Codnect", sizeCardTitle, ink, true)),
+				aboutLink("Codnect on GitHub", "https://github.com/codnect")),
+			textLine("Procyon runs the app, Chrono schedules actions, and Logy handles logging.", 12, muted, false),
+			textLine("Legacy app languages: Rust, TypeScript, HTML, and CSS.", 12, muted, false),
+		), surface, line, 7, 12),
+		filledPanel(container.New(layout.NewCustomPaddedVBoxLayout(3),
 			textLine("Licenses", sizeCardTitle, ink, true),
-			copyLine("Project license: none published. Fyne: BSD 3-Clause. Procyon: Apache 2.0. Chrono and Logy: MIT. Inter and JetBrains Mono: SIL Open Font License 1.1."),
-		)),
-	), 16, 20)
-	closeButton := widget.NewButton("Close", window.Close)
-	closeButton.Importance = widget.LowImportance
-	footer := inset(container.NewBorder(nil, nil, nil, closeButton,
-		aboutLink("Support on Buy Me a Coffee", "https://buymeacoffee.com/berksemerci")), 10, 20)
-	header := inset(newWindowTitle(window, "About"), 4, 20)
-	window.SetContent(container.NewBorder(header, footer, nil, nil, container.NewVScroll(content)))
-	window.Resize(fyne.NewSize(510, 550))
+			textLine("Project license: none published. Fyne: BSD 3-Clause.", 12, muted, false),
+			textLine("Procyon: Apache 2.0. Chrono and Logy: MIT.", 12, muted, false),
+			textLine("Inter and JetBrains Mono: SIL Open Font License 1.1.", 12, muted, false),
+		), surface, line, 7, 12),
+		aboutLink("Support on Buy Me a Coffee", "https://buymeacoffee.com/berksemerci"),
+	), 4, 14)
+	close := newScheduleControl("×", "Close About", false, window.Close)
+	header := inset(container.NewBorder(nil, nil, nil, close, newWindowTitle(window, "About")), 4, 14)
+	window.SetContent(container.NewBorder(header, nil, nil, nil, content))
+	window.Resize(fyne.NewSize(aboutWidth, aboutHeight))
 	window.CenterOnScreen()
 	window.Show()
 }

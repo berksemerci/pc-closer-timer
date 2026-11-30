@@ -7,13 +7,14 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
-	"fyne.io/fyne/v2/widget"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
 
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
 )
 
 type compactWidget struct {
-	status   *widget.Label
+	status   *canvas.Text
 	digits   *canvas.Text
 	cancel   *scheduleControl
 	full     *scheduleControl
@@ -31,14 +32,13 @@ func (d *Desktop) buildCompact() {
 	}
 
 	view := &compactWidget{
-		status: widget.NewLabel("Ready"),
+		status: textLine("Ready", 12, muted, false),
 		digits: textLine("00:00:00", sizeWidgetClock, ink, true),
 		cancel: newScheduleControl("■", "Cancel timer", false, d.cancelTimer),
 		full:   newScheduleControl("↗", "Open full view", false, d.toggleCompact),
 		fill:   canvas.NewRectangle(accent),
 		meter:  &meterLayout{},
 	}
-	view.status.Truncation = fyne.TextTruncateEllipsis
 	view.digits.TextStyle.Monospace = true
 	view.cancel.Hide()
 	track := canvas.NewRectangle(line)
@@ -48,9 +48,12 @@ func (d *Desktop) buildCompact() {
 	// Keep the expand button at the same position when Cancel is hidden.
 	cancelSpace := canvas.NewRectangle(color.Transparent)
 	cancelSpace.SetMinSize(view.cancel.MinSize())
+	statusSpace := canvas.NewRectangle(color.Transparent)
+	statusSpace.SetMinSize(fyne.NewSize(76, 0))
 	minimize, close := d.windowButtons(window)
 	row := container.NewBorder(nil, nil, newWindowDragArea(window, container.NewCenter(view.digits)),
-		container.NewHBox(container.NewStack(cancelSpace, view.cancel), view.full, minimize, close), view.status)
+		container.New(layout.NewCustomPaddedHBoxLayout(4), container.NewStack(cancelSpace, view.cancel), view.full, minimize, close),
+		container.NewCenter(container.NewStack(statusSpace, view.status)))
 	content := container.NewBorder(nil, view.progress, nil, nil, row)
 	window.SetContent(container.NewStack(background(), inset(content, 3, 8)))
 	window.Resize(fyne.NewSize(compactWidth, compactHeight))
@@ -65,18 +68,17 @@ func (c *compactWidget) refresh(snapshot timer.Snapshot, digits string, fraction
 		c.digits.Refresh()
 	}
 	status := "Ready"
-	c.status.Importance = widget.LowImportance
-	shade := color.Color(accent)
+	statusColor, shade := color.Color(muted), color.Color(accent)
 	switch snapshot.Phase {
 	case timer.PhaseRunning:
 		status = actionHeading(snapshot.Action)
-		c.status.Importance = widget.MediumImportance
+		statusColor = ink
 	case timer.PhaseWarning:
 		status = "Soon"
-		c.status.Importance, shade = widget.WarningImportance, amber
+		statusColor, shade = amber, amber
 	case timer.PhaseComplete:
 		status = "Started"
-		c.status.Importance = widget.MediumImportance
+		statusColor = ink
 	}
 	if snapshot.Active() || snapshot.Phase == timer.PhaseComplete {
 		if snapshot.Phase == timer.PhaseComplete {
@@ -90,9 +92,12 @@ func (c *compactWidget) refresh(snapshot timer.Snapshot, digits string, fraction
 	}
 	if snapshot.Error != "" {
 		status = "Unavailable"
-		c.status.Importance = widget.DangerImportance
+		statusColor = theme.ErrorColor()
 	}
-	c.status.SetText(status)
+	if c.status.Text != status || c.status.Color != statusColor {
+		c.status.Text, c.status.Color = status, statusColor
+		c.status.Refresh()
+	}
 	if c.meter.fraction != fraction || c.fill.FillColor != shade {
 		c.meter.fraction = fraction
 		c.fill.FillColor = shade
