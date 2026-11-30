@@ -11,6 +11,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
+const modeTrackRadius, modeTrackInset = 13, 3
+
 // scheduleControl keeps feedback inside a fixed shape instead of using
 // Fyne's expanding button ripple.
 type scheduleControl struct {
@@ -140,6 +142,7 @@ func (c *scheduleControl) CreateRenderer() fyne.WidgetRenderer {
 	back.SetMinSize(fyne.NewSize(25, 30))
 	size := float32(16)
 	if c.isMode {
+		back.CornerRadius = modeTrackRadius - modeTrackInset
 		back.SetMinSize(fyne.NewSize(118, 30))
 		size = sizeBody
 	}

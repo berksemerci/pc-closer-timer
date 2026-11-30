@@ -126,20 +126,22 @@ func (d *Desktop) build() {
 	d.feedback = container.NewBorder(nil, nil,
 		container.NewCenter(textLine("Runs around", sizeCaption, muted, true)), nil, d.estimate)
 	actionPane := container.NewVBox(
-		textLine("Power action", sizeSection, ink, true),
+		container.NewCenter(textLine("Power action", 18, ink, true)),
 		actions,
 	)
 	modeSelector := d.modeSelector()
 	formSize := d.durationBox.MinSize().Max(d.clockBox.MinSize())
 	formSpace := canvas.NewRectangle(color.Transparent)
 	formSpace.SetMinSize(formSize)
-	timing := container.New(layout.NewCustomPaddedVBoxLayout(3),
+	timing := container.New(layout.NewCustomPaddedVBoxLayout(2),
 		modeSelector,
 		container.NewStack(formSpace, d.durationBox, d.clockBox),
 		rule(),
 		container.NewStack(d.feedback, d.errorLabel),
 	)
-	schedulePane := filledPanel(container.NewBorder(timing, d.startButton, nil, nil), surface, line, 5, 10)
+	const scheduleInset, scheduleTopInset = 10, 5
+	footer := container.New(layout.NewCustomPaddedLayout(0, scheduleInset-scheduleTopInset, 0, 0), d.startButton)
+	schedulePane := filledPanel(container.NewBorder(timing, footer, nil, nil), surface, line, scheduleTopInset, scheduleInset)
 	d.idleView = inset(container.NewBorder(nil, nil, inset(actionPane, 0, 4), nil, schedulePane), 7, 10)
 
 	d.statusLabel = copyLine("Waiting for the scheduled time.")
@@ -335,7 +337,9 @@ func (d *Desktop) modeSelector() fyne.CanvasObject {
 	}
 	countdown.OnTapped = func() { selectMode(timer.ModeDuration) }
 	clock.OnTapped = func() { selectMode(timer.ModeClock) }
-	return filledPanel(container.NewGridWithColumns(2, countdown, clock), darkBackground(), line, 1, 3)
+	track := canvas.NewRectangle(darkBackground())
+	track.CornerRadius, track.StrokeColor, track.StrokeWidth = modeTrackRadius, line, 1
+	return container.NewStack(track, inset(container.NewGridWithColumns(2, countdown, clock), modeTrackInset, modeTrackInset))
 }
 
 func (d *Desktop) toggleCompact() {
