@@ -154,22 +154,26 @@ func TestCompactWidgetShowsProgressAndActionState(t *testing.T) {
 	d.buildCompact()
 	d.compactWindow.Content().Resize(fyne.NewSize(compactWidth, compactHeight))
 	view := d.widgetView
+	fullPosition := app.Driver().AbsolutePositionForObject(view.full)
 	target := time.Date(2026, time.November, 30, 23, 30, 0, 0, time.Local)
 	d.refresh(timer.Snapshot{
 		Action: timer.ActionSleep, Phase: timer.PhaseWarning,
 		Initial: 40 * time.Second, Remaining: 8 * time.Second, Target: target,
 	})
 	d.compactWindow.Content().Resize(fyne.NewSize(compactWidth, compactHeight))
-	if view.digits.Text != "00:00:08" || view.status.Text != "Sleep\nStarts soon" ||
-		view.detail.Text != "Scheduled for 23:30" || !view.cancel.Visible() ||
+	if view.digits.Text != "00:00:08" || view.status.Text != "Soon" || !view.cancel.Visible() ||
 		view.meter.fraction != .8 || view.fill.FillColor != amber || view.fill.Size().Width <= 0 ||
-		view.progress.Position().Y >= compactHeight || view.cancel.Position().X <= 0 {
-		t.Fatal("widget did not display the warning, progress, and scheduled time")
+		view.progress.Position().Y >= compactHeight || app.Driver().AbsolutePositionForObject(view.cancel).X <= 0 {
+		t.Fatalf("widget warning or controls missing: status=%q progress=%v cancel at %v",
+			view.status.Text, view.fill.Size(), app.Driver().AbsolutePositionForObject(view.cancel))
 	}
 
 	d.refresh(timer.Snapshot{Phase: timer.PhaseIdle})
 	if view.cancel.Visible() || view.meter.fraction != 0 || view.fill.Size().Width != 0 ||
-		view.digits.Text != "00:00:00" || view.status.Text != "No timer scheduled" {
+		view.digits.Text != "00:00:00" || view.status.Text != "Ready" {
 		t.Fatal("widget did not reset after returning to idle")
+	}
+	if !view.full.Visible() || app.Driver().AbsolutePositionForObject(view.full) != fullPosition {
+		t.Fatal("full-view control moved or disappeared after cancelling")
 	}
 }

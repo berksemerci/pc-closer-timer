@@ -23,8 +23,8 @@ import (
 const (
 	fullWidth     = 624
 	fullHeight    = 276
-	compactWidth  = 360
-	compactHeight = 196
+	compactWidth  = 272
+	compactHeight = 52
 )
 
 type Desktop struct {
@@ -266,7 +266,6 @@ func (d *Desktop) refresh(snapshot timer.Snapshot) {
 	if snapshot.Error != "" {
 		d.showError(snapshot.Error)
 	}
-	status := "No timer scheduled"
 	result := formatDuration(snapshot.Remaining)
 	fraction := progressFraction(snapshot)
 	if snapshot.Active() || snapshot.Phase == timer.PhaseComplete {
@@ -279,20 +278,18 @@ func (d *Desktop) refresh(snapshot timer.Snapshot) {
 		d.targetLabel.SetText(snapshot.Target.Format("Mon, Jan 2 · 15:04"))
 		d.progress.EndAngle = 360 * fraction
 		d.progress.FillColor = accent
-		status = actionHeading(snapshot.Action)
-		title := status + " scheduled"
+		action := actionHeading(snapshot.Action)
+		title := action + " scheduled"
 		description := "The action will start when the timer reaches zero."
 		button := "Cancel timer"
 		d.statusLabel.Importance = widget.LowImportance
 		if snapshot.Phase == timer.PhaseWarning {
-			status += " starts soon"
-			title = status
+			title = action + " starts soon"
 			description = "Less than 10 seconds left. You can still cancel."
 			d.statusLabel.Importance = widget.WarningImportance
 			d.progress.FillColor = amber
 		} else if snapshot.Phase == timer.PhaseComplete {
-			status = "Action started"
-			title = status
+			title = "Action started"
 			description = "The scheduled action was sent to your system."
 			button = "Done"
 		}
@@ -309,7 +306,7 @@ func (d *Desktop) refresh(snapshot timer.Snapshot) {
 		d.refreshEstimate()
 	}
 	if d.widgetView != nil {
-		d.widgetView.refresh(snapshot, status, result, fraction)
+		d.widgetView.refresh(snapshot, result, fraction)
 	}
 }
 

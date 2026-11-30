@@ -20,7 +20,7 @@ const (
 	sizeHeading     float32 = 28
 	sizeNumeric     float32 = 20
 	sizeCountdown   float32 = 28
-	sizeWidgetClock float32 = 32
+	sizeWidgetClock float32 = 21
 )
 
 var (
