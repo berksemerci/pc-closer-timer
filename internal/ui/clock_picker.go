@@ -36,7 +36,7 @@ func newNumberStepper(label string, value, limit int, changed func()) *numberSte
 	down := newScheduleControl("−", "Decrease "+name, false, func() { step(-1) })
 	up := newScheduleControl("+", "Increase "+name, false, func() { step(1) })
 	field.content = container.NewVBox(
-		container.NewCenter(textLine(strings.ToUpper(label), sizeCaption, muted, true)),
+		container.NewCenter(textLine(strings.ToUpper(label), 10, muted, true)),
 		container.NewCenter(container.NewHBox(down, field.readout, up)),
 	)
 	return field
