@@ -38,12 +38,14 @@ try {
         switch ($targetOS) {
             'windows' {
                 $binary = Join-Path $payload 'PC Closer.exe'
+                & (Join-Path $PSScriptRoot 'windows-resource.ps1') | Out-Null
                 go build -trimpath -ldflags '-H=windowsgui -linkmode=external -extldflags=-static' -o $binary ./cmd/pc-closer
                 $peHeaders = objdump -p $binary | Out-String
                 if ($peHeaders -notmatch 'Subsystem\s+0*2\s+\(Windows GUI\)' -or
                     $peHeaders -match 'DLL Name:\s+lib(?:winpthread|gcc_s|stdc\+\+)') {
                     throw 'The Windows binary must be a GUI executable without external MinGW runtime DLLs.'
                 }
+                if ($peHeaders -notmatch '\.rsrc') { throw 'The Windows binary has no icon resource.' }
                 $instructions = 'Extract the ZIP and open PC Closer.exe.'
             }
             'linux' {
@@ -51,7 +53,9 @@ try {
                 go build -trimpath -o $binary ./cmd/pc-closer
                 $linked = ldd $binary | Out-String
                 if ($linked -match 'not found') { throw "Unresolved libraries:`n$linked" }
-                $instructions = 'Extract the archive and run ./pc-closer from a graphical desktop. This build targets Ubuntu 24.04 and compatible distributions with the desktop graphics libraries installed.'
+                Copy-Item -LiteralPath 'packaging/icons/pc-closer.png', 'packaging/linux/pc-closer.desktop', 'packaging/linux/install.sh' -Destination $payload
+                chmod 755 (Join-Path $payload 'install.sh')
+                $instructions = 'Extract the archive and run ./install.sh to add PC Closer with its icon to your applications menu, or run ./pc-closer directly from a graphical desktop. This build targets Ubuntu 24.04 and compatible distributions with the desktop graphics libraries installed.'
             }
             'darwin' {
                 $bundle = Join-Path $payload 'PC Closer.app'
@@ -62,7 +66,7 @@ try {
                 go build -trimpath -o $binary ./cmd/pc-closer
                 $plist = (Get-Content -Raw -LiteralPath 'packaging/macos/Info.plist').Replace('@VERSION@', $version)
                 Set-Content -LiteralPath (Join-Path $contents 'Info.plist') -Value $plist -Encoding utf8NoBOM
-                Copy-Item -LiteralPath 'src-tauri/icons/icon.icns' -Destination (Join-Path $resources 'Icon.icns')
+                Copy-Item -LiteralPath 'packaging/icons/pc-closer.icns' -Destination (Join-Path $resources 'Icon.icns')
                 plutil -lint (Join-Path $contents 'Info.plist') | Out-Host
                 codesign --force --sign - $bundle
                 codesign --verify --strict $bundle
@@ -74,7 +78,7 @@ try {
         $licenses = Join-Path $payload 'licenses'
         Copy-LicenseFiles (go env GOROOT) (Join-Path $licenses 'go')
         $fontLicenses = (New-Item -ItemType Directory -Path (Join-Path $licenses 'fonts') -Force).FullName
-        Copy-Item -LiteralPath 'assets/fonts/Inter-OFL.txt', 'assets/fonts/JetBrainsMono-OFL.txt' -Destination $fontLicenses
+        Copy-Item -LiteralPath 'assets/fonts/Allo-OFL.txt', 'assets/fonts/GeistMono-OFL.txt' -Destination $fontLicenses
         $modules = go list -buildvcs=false -deps -f '{{with .Module}}{{if not .Main}}{{.Path}}|{{.Dir}}{{end}}{{end}}' ./cmd/pc-closer |
             Where-Object { $_ } | Sort-Object -Unique
         foreach ($entry in $modules) {
@@ -86,6 +90,7 @@ try {
             "PC Closer $version - $targetOS/$targetArch"
             $instructions
             'The timer runs the selected power action when it reaches zero. Set PC_CLOSER_DRY_RUN=1 to test without running it.'
+            'Settings and logs are stored in your user profile, so moving the program keeps them.'
             'Third-party licenses are included in the licenses directory.'
         ) | Set-Content -LiteralPath (Join-Path $payload 'README.txt')
 

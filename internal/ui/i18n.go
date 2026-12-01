@@ -3,7 +3,9 @@ package ui
 import (
 	"fmt"
 	"regexp"
+	"strings"
 	"time"
+	"unicode"
 )
 
 const (
@@ -11,9 +13,13 @@ const (
 	languageTurkish = "tr"
 )
 
-// language is the active UI language. It only changes on the Fyne main
-// thread, together with a rebuild of every open view.
-var language = languageEnglish
+// language is the active UI language and clock12 the active clock format.
+// They only change on the Fyne main thread, together with a rebuild of
+// every open view.
+var (
+	language = languageEnglish
+	clock12  bool
+)
 
 // T translates an English UI string into the active language. English text is
 // the key, so a missing translation falls back to English.
@@ -23,7 +29,36 @@ func T(text string) string {
 			return translated
 		}
 	}
+	if label, ok := english[text]; ok {
+		return label
+	}
 	return text
+}
+
+// upper capitalizes text with the active language's rules (Turkish İ).
+func upper(text string) string {
+	if language == languageTurkish {
+		return strings.ToUpperSpecial(unicode.TurkishCase, text)
+	}
+	return strings.ToUpper(text)
+}
+
+// english holds labels whose keys are not themselves the English text.
+var english = map[string]string{
+	"Shut down (noun)":          "Shutdown",
+	"Restart (noun)":            "Restart",
+	"Sleep (noun)":              "Sleep",
+	"Shut down (doing)":         "Shutting down",
+	"Restart (doing)":           "Restarting",
+	"Sleep (doing)":             "Going to sleep",
+	"Shut down canceled":        "Shutdown canceled",
+	"Restart canceled":          "Restart canceled",
+	"Sleep canceled":            "Sleep canceled",
+	"Shut down canceled detail": "Your computer won't shut down.",
+	"Restart canceled detail":   "Your computer won't restart.",
+	"Sleep canceled detail":     "Your computer won't go to sleep.",
+	"Shut down scheduled":       "Shutdown scheduled",
+	"Shut down starts soon":     "Shutdown starts soon",
 }
 
 // Tf translates a format string and fills it in.
@@ -31,14 +66,14 @@ func Tf(format string, args ...any) string { return fmt.Sprintf(T(format), args.
 
 var turkish = map[string]string{
 	// Title bar and tray
-	"Widget":                               "Mini",
+	"Widget":                               "Widget",
 	"About":                                "Hakkında",
 	"Settings":                             "Ayarlar",
 	"Minimize to system tray":              "Sistem tepsisine küçült",
 	"Quit and cancel any scheduled action": "Çık ve zamanlanmış işlemi iptal et",
 	"Show PC Closer":                       "PC Closer'ı göster",
 	"Quit":                                 "Çık",
-	"PC Closer · Widget":                   "PC Closer · Mini",
+	"PC Closer · Widget":                   "PC Closer · Widget",
 
 	// Actions
 	"Power action":            "Güç işlemi",
@@ -46,7 +81,7 @@ var turkish = map[string]string{
 	"Restart":                 "Yeniden başlat",
 	"Sleep":                   "Uyku",
 	"Power off this computer": "Bilgisayarı kapatır",
-	"Reboot this computer":    "Bilgisayarı yeniden başlatır",
+	"Reboot this computer":    "Sistemi yeniden açar",
 	"Keep your session open":  "Oturumunuz açık kalır",
 	"Schedule shutdown":       "Kapatmayı zamanla",
 	"Schedule restart":        "Yeniden başlatmayı zamanla",
@@ -100,7 +135,7 @@ var turkish = map[string]string{
 	"About PC Closer":                   "PC Closer Hakkında",
 	"Close About":                       "Hakkında penceresini kapat",
 	"A desktop utility by Berk Semerci": "Berk Semerci tarafından geliştirilen bir masaüstü aracı",
-	"Schedule a shutdown, restart, or sleep. Follow it in the compact widget.":  "Kapatma, yeniden başlatma veya uyku zamanlayın. Mini görünümden takip edin.",
+	"Schedule a shutdown, restart, or sleep. Follow it in the compact widget.":  "Kapatma, yeniden başlatma veya uyku zamanlayın. Widget'tan takip edin.",
 	"Built with Go, Fyne, and Codnect":                                          "Go, Fyne ve Codnect ile geliştirildi",
 	"Codnect on GitHub":                                                         "GitHub'da Codnect",
 	"Procyon runs the app, Chrono schedules actions, and Logy handles logging.": "Procyon uygulamayı çalıştırır, Chrono işlemleri zamanlar, Logy kayıt tutar.",
@@ -108,8 +143,39 @@ var turkish = map[string]string{
 	"Licenses": "Lisanslar",
 	"Project license: none published. Fyne: BSD 3-Clause.": "Proje lisansı: yayımlanmadı. Fyne: BSD 3-Clause.",
 	"Procyon: Apache 2.0. Chrono and Logy: MIT.":           "Procyon: Apache 2.0. Chrono ve Logy: MIT.",
-	"Inter and JetBrains Mono: SIL Open Font License 1.1.": "Inter ve JetBrains Mono: SIL Open Font License 1.1.",
 	"Support on Buy Me a Coffee":                           "Buy Me a Coffee ile destek olun",
+
+	// Redesign
+	"Shut down (noun)":                    "Kapatma",
+	"Restart (noun)":                      "Yeniden başlatma",
+	"Sleep (noun)":                        "Uyku",
+	"Shut down (doing)":                   "Kapatılıyor",
+	"Restart (doing)":                     "Yeniden başlatılıyor",
+	"Sleep (doing)":                       "Uykuya geçiliyor",
+	"Shut down canceled":                  "Kapatma iptal edildi",
+	"Restart canceled":                    "Yeniden başlatma iptal edildi",
+	"Sleep canceled":                      "Uyku iptal edildi",
+	"Shut down canceled detail":           "Bilgisayarınız kapatılmayacak.",
+	"Restart canceled detail":             "Bilgisayarınız yeniden başlatılmayacak.",
+	"Sleep canceled detail":               "Bilgisayarınız uyku moduna geçmeyecek.",
+	"Returning to the main screen…":       "Ana ekrana dönülüyor…",
+	"Local time":                          "Yerel saat",
+	"AM":                                  "ÖÖ",
+	"PM":                                  "ÖS",
+	"General":                             "Genel",
+	"Time format":                         "Saat biçimi",
+	"System":                              "Sistem",
+	"24 h":                                "24 sa",
+	"12 h":                                "12 sa",
+	"System uses your computer's setting": "Sistem: bilgisayarın ayarını kullanır",
+	"When a timer starts":                 "Sayaç başlayınca",
+	"Show the countdown here":             "Geri sayımın gösterileceği yer",
+	"Big screen":                          "Büyük ekran",
+	"Check at startup":                    "Açılışta denetle",
+	"Looks for a new version when the app opens.":          "Uygulama açılırken yeni sürüm olup olmadığına bakar.",
+	"Check GitHub for a newer version.":                    "GitHub'da yeni sürüm olup olmadığına bakın.",
+	"Typeface: Allo by Josh Puckett. Numbers: Geist Mono.": "Yazı tipi: Josh Puckett'ın Allo'su. Sayılar: Geist Mono.",
+	"Allo and Geist Mono: SIL Open Font License 1.1.":      "Allo ve Geist Mono: SIL Open Font License 1.1.",
 
 	// Settings
 	"Close Settings":                        "Ayarları kapat",
@@ -160,11 +226,19 @@ var (
 	turkishMonths = [...]string{"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"}
 )
 
-// formatTarget formats a scheduled time, such as "Mon, Nov 30 · 22:00".
+// formatTarget formats a scheduled time, such as "Mon, Jan 2 · 22:00" or,
+// with the 12-hour clock, "Mon, Jan 2 · 10:00 PM".
 func formatTarget(value time.Time) string {
-	if language == languageTurkish {
-		return fmt.Sprintf("%s, %d %s · %s", turkishDays[value.Weekday()], value.Day(),
-			turkishMonths[value.Month()-1], value.Format("15:04"))
+	clock := value.Format("15:04")
+	if clock12 {
+		period := T("AM")
+		if value.Hour() >= 12 {
+			period = T("PM")
+		}
+		clock = fmt.Sprintf("%d:%02d %s", to12Hour(value.Hour()), value.Minute(), period)
 	}
-	return value.Format("Mon, Jan 2 · 15:04")
+	if language == languageTurkish {
+		return fmt.Sprintf("%s, %d %s · %s", turkishDays[value.Weekday()], value.Day(), turkishMonths[value.Month()-1], clock)
+	}
+	return value.Format("Mon, Jan 2") + " · " + clock
 }

@@ -7,6 +7,7 @@ require (
 	codnect.io/logy v1.0.2
 	fyne.io/fyne/v2 v2.8.3
 	go.codnect.io/procyon v0.0.3
+	golang.org/x/sys v0.35.0
 )
 
 require (
@@ -43,7 +44,6 @@ require (
 	github.com/yuin/goldmark v1.8.2 // indirect
 	golang.org/x/image v0.43.0 // indirect
 	golang.org/x/net v0.35.0 // indirect
-	golang.org/x/sys v0.35.0 // indirect
 	golang.org/x/text v0.38.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

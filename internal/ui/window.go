@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/layout"
@@ -31,16 +32,25 @@ func (d *Desktop) quit() {
 }
 
 func (d *Desktop) windowButtons(window fyne.Window) (*scheduleControl, *scheduleControl) {
-	minimize := newScheduleControl("−", T("Minimize to system tray"), false, window.Hide)
-	close := newScheduleControl("×", T("Quit and cancel any scheduled action"), false, d.quit)
+	minimize := newIconControl("minus", T("Minimize to system tray"), window.Hide)
+	close := newIconControl("x", T("Quit and cancel any scheduled action"), d.quit)
 	return minimize, close
 }
 
-func (d *Desktop) titleBar(window fyne.Window, title string, extras ...fyne.CanvasObject) fyne.CanvasObject {
+// titleBar returns the draggable title with the extra controls and the
+// window buttons, plus every control so they can change color.
+func (d *Desktop) titleBar(window fyne.Window, title string, extras ...*scheduleControl) (fyne.CanvasObject, []*scheduleControl) {
 	minimize, close := d.windowButtons(window)
-	controls := container.NewHBox(append(extras, minimize, close)...)
-	positionedControls := container.New(layout.NewCustomPaddedLayout(6, 2, 0, 0), controls)
-	return container.NewBorder(nil, nil, nil, positionedControls, newWindowTitle(window, title))
+	controls := append(append([]*scheduleControl{}, extras...), minimize, close)
+	objects := make([]fyne.CanvasObject, len(controls))
+	for i, control := range controls {
+		objects[i] = control
+	}
+	row := container.New(layout.NewCustomPaddedHBoxLayout(2), objects...)
+	positioned := container.New(layout.NewCustomPaddedLayout(7, 7, 0, 0), row)
+	heading, text := newWindowTitleText(window, title)
+	d.titleText = text
+	return container.NewBorder(nil, nil, nil, positioned, heading), controls
 }
 
 type windowDragArea struct {
@@ -50,8 +60,14 @@ type windowDragArea struct {
 }
 
 func newWindowTitle(window fyne.Window, title string) *windowDragArea {
-	return newWindowDragArea(window, container.NewHBox(brandLogo(22),
-		container.NewCenter(textLine(title, sizeCardTitle, ink, true))))
+	area, _ := newWindowTitleText(window, title)
+	return area
+}
+
+func newWindowTitleText(window fyne.Window, title string) (*windowDragArea, *canvas.Text) {
+	text := textLine(title, sizeCardTitle, current.ink, true)
+	return newWindowDragArea(window, container.New(layout.NewCustomPaddedHBoxLayout(8), container.NewCenter(brandLogo(22)),
+		container.NewCenter(text))), text
 }
 
 func newWindowDragArea(window fyne.Window, content fyne.CanvasObject) *windowDragArea {
@@ -69,5 +85,5 @@ func (h *windowDragArea) MouseDown(event *desktop.MouseEvent) {
 func (h *windowDragArea) MouseUp(*desktop.MouseEvent) {}
 
 func (h *windowDragArea) CreateRenderer() fyne.WidgetRenderer {
-	return widget.NewSimpleRenderer(h.content)
+	return widget.NewSimpleRenderer(inset(h.content, 0, 4))
 }

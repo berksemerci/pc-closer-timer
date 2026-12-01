@@ -9,7 +9,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-const aboutWidth, aboutHeight = 490, 360
+const aboutWidth, aboutHeight = 490, 420
 
 func (d *Desktop) showAbout() {
 	if d.aboutWindow != nil {
@@ -26,44 +26,40 @@ func (d *Desktop) showAbout() {
 			d.aboutWindow = nil
 		}
 	})
+	note := func(text string) fyne.CanvasObject { return textLine(text, 12, current.muted, false) }
 	heading := container.NewBorder(nil, nil, nil, container.NewCenter(brandLogo(42)),
 		container.New(layout.NewCustomPaddedVBoxLayout(2),
-			textLine("PC Closer", sizeSection, ink, true),
-			textLine(T("A desktop utility by Berk Semerci"), 12, muted, false),
+			textLine("PC Closer", sizeSection, current.ink, true),
+			note(T("A desktop utility by Berk Semerci")+" · "+Tf("Version %s", d.services.Version)),
 		))
-	content := inset(container.New(layout.NewCustomPaddedVBoxLayout(10),
+	built := glassPanel(container.New(layout.NewCustomPaddedVBoxLayout(4),
+		container.NewBorder(nil, nil, container.NewCenter(textLine(T("Built with Go, Fyne, and Codnect"), sizeCardTitle, current.ink, true)),
+			aboutLink(T("Codnect on GitHub"), "https://github.com/codnect")),
+		note(T("Procyon runs the app, Chrono schedules actions, and Logy handles logging.")),
+		container.NewBorder(nil, nil, container.NewCenter(note(T("Typeface: Allo by Josh Puckett. Numbers: Geist Mono."))),
+			aboutLink("Allo", "https://github.com/joshpuckett/allo")),
+	), 16, 10, 14)
+	licenses := glassPanel(container.New(layout.NewCustomPaddedVBoxLayout(3),
+		textLine(T("Licenses"), sizeCardTitle, current.ink, true),
+		note(T("Project license: none published. Fyne: BSD 3-Clause.")),
+		note(T("Procyon: Apache 2.0. Chrono and Logy: MIT.")),
+		note(T("Allo and Geist Mono: SIL Open Font License 1.1.")),
+	), 16, 10, 14)
+	content := container.New(layout.NewCustomPaddedVBoxLayout(10),
 		heading,
-		textLine(T("Schedule a shutdown, restart, or sleep. Follow it in the compact widget."), 12, muted, false),
-		rule(),
-		container.New(layout.NewCustomPaddedVBoxLayout(3),
-			container.NewBorder(nil, nil, container.NewCenter(textLine(T("Built with Go, Fyne, and Codnect"), sizeCardTitle, ink, true)),
-				aboutLink(T("Codnect on GitHub"), "https://github.com/codnect")),
-			textLine(T("Procyon runs the app, Chrono schedules actions, and Logy handles logging."), 12, muted, false),
-			textLine(T("Legacy app languages: Rust, TypeScript, HTML, and CSS."), 12, muted, false),
-		),
-		rule(),
-		container.New(layout.NewCustomPaddedVBoxLayout(3),
-			textLine(T("Licenses"), sizeCardTitle, ink, true),
-			textLine(T("Project license: none published. Fyne: BSD 3-Clause."), 12, muted, false),
-			textLine(T("Procyon: Apache 2.0. Chrono and Logy: MIT."), 12, muted, false),
-			textLine(T("Inter and JetBrains Mono: SIL Open Font License 1.1."), 12, muted, false),
-		),
-		rule(),
+		note(T("Schedule a shutdown, restart, or sleep. Follow it in the compact widget.")),
+		built,
+		licenses,
 		aboutLink(T("Support on Buy Me a Coffee"), "https://buymeacoffee.com/berksemerci"),
-	), 4, 14)
-	close := newScheduleControl("×", T("Close About"), false, window.Close)
-	header := inset(container.NewBorder(nil, nil, nil, close, newWindowTitle(window, T("About"))), 4, 14)
-	setRoundedWindowContent(window, container.NewBorder(header, nil, nil, nil, content))
+	)
+	close := newIconControl("x", T("Close About"), window.Close)
+	header := inset(container.NewBorder(nil, nil, nil, container.New(layout.NewCustomPaddedLayout(7, 7, 0, 0), close),
+		newWindowTitle(window, T("About"))), 0, 12)
+	setRoundedWindowContent(window, container.NewStack(background(),
+		container.NewBorder(header, nil, nil, nil, container.New(layout.NewCustomPaddedLayout(2, 14, 16, 16), content))))
 	window.Resize(fyne.NewSize(aboutWidth, aboutHeight))
 	window.CenterOnScreen()
 	showRoundedWindow(window)
-}
-
-func copyLine(message string) *widget.Label {
-	label := widget.NewLabel(message)
-	label.Wrapping = fyne.TextWrapWord
-	label.Importance = widget.LowImportance
-	return label
 }
 
 func aboutLink(label, link string) *widget.Hyperlink {

@@ -8,7 +8,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 
 	"github.com/berksemerci/pc-closer-timer/internal/power"
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
@@ -99,10 +98,10 @@ func TestForceCloseSettingReachesPowerService(t *testing.T) {
 	var applied []bool
 	d.SetForceCloseHandler(func(force bool) { applied = append(applied, force) })
 	d.showSettings()
-	var force *widget.Check
+	var force *toggle
 	walkContents(d.settingsWindow.Content(), func(object fyne.CanvasObject) {
-		if check, ok := object.(*widget.Check); ok && check.Text == "Force close open apps" {
-			force = check
+		if item, ok := object.(*toggle); ok && item.label == "Force close open apps" {
+			force = item
 		}
 	})
 	if force == nil {

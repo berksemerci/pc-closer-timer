@@ -12,7 +12,7 @@ import (
 	"fyne.io/fyne/v2/driver"
 )
 
-const windowCornerRadius = 12
+const windowCornerRadius = 18
 
 var (
 	gdi32              = syscall.NewLazyDLL("gdi32.dll")

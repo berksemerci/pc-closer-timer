@@ -8,36 +8,73 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/berksemerci/pc-closer-timer/assets"
 )
 
-const modeTrackRadius, modeTrackInset = 13, 3
+const modeTrackRadius, modeTrackInset = 12, 3
+
+type controlKind int
+
+const (
+	kindPlain   controlKind = iota // small text glyph button
+	kindSegment                    // one choice of a segmented control
+	kindToolbar                    // title bar button with icon and label
+	kindIcon                       // icon-only title bar button
+	kindRound                      // round −/+ stepper button
+	kindStop                       // widget stop: red circle with a filled square
+)
 
 // scheduleControl keeps feedback inside a fixed shape instead of using
 // Fyne's expanding button ripple.
 type scheduleControl struct {
 	widget.Button
 	accessibleName string
-	isMode         bool
-	timeDisplay    bool
-	toolbarIcon    fyne.Resource
+	kind           controlKind
+	isMode         bool // kept for tests: true for segmented choices
+	iconName       string
 	selected       bool
 	hovered        bool
 	focused        bool
 	emphasis       float32
 	animation      *fyne.Animation
+	// light draws the control in white, for the red and gray overlays.
+	light bool
 }
 
 func newScheduleControl(label, accessibleName string, isMode bool, action func()) *scheduleControl {
 	control := &scheduleControl{accessibleName: accessibleName, isMode: isMode}
+	if isMode {
+		control.kind = kindSegment
+	}
 	control.Text, control.OnTapped = label, action
 	control.ExtendBaseWidget(control)
 	return control
 }
 
-func newToolbarControl(label string, icon fyne.Resource, action func()) *scheduleControl {
+func newToolbarControl(label, icon string, action func()) *scheduleControl {
 	control := newScheduleControl(label, label, false, action)
-	control.toolbarIcon = icon
+	control.kind, control.iconName = kindToolbar, icon
+	return control
+}
+
+func newIconControl(icon, accessibleName string, action func()) *scheduleControl {
+	control := newScheduleControl("", accessibleName, false, action)
+	control.kind, control.iconName = kindIcon, icon
+	return control
+}
+
+func newRoundControl(icon, accessibleName string, action func()) *scheduleControl {
+	control := newIconControl(icon, accessibleName, action)
+	control.kind = kindRound
+	return control
+}
+
+func newStopControl(accessibleName string, action func()) *scheduleControl {
+	control := newIconControl("square", accessibleName, action)
+	control.kind = kindStop
 	return control
 }
 
@@ -83,7 +120,7 @@ func (c *scheduleControl) Tapped(*fyne.PointEvent) {
 	if c.Disabled() || c.OnTapped == nil {
 		return
 	}
-	if !c.isMode && fyne.CurrentApp().Settings().ShowAnimations() {
+	if c.kind != kindSegment && animationsEnabled() {
 		c.emphasis = 1
 		c.Refresh()
 		c.animateTo(0)
@@ -114,13 +151,13 @@ func (c *scheduleControl) animateTo(target float32) {
 		c.animation = nil
 	}
 	start := c.emphasis
-	if start == target || !fyne.CurrentApp().Settings().ShowAnimations() {
+	if start == target || !animationsEnabled() {
 		c.emphasis = target
 		c.Refresh()
 		return
 	}
 	var animation *fyne.Animation
-	animation = fyne.NewAnimation(120*time.Millisecond, func(progress float32) {
+	animation = fyne.NewAnimation(140*time.Millisecond, func(progress float32) {
 		if c.animation != animation {
 			return
 		}
@@ -137,34 +174,43 @@ func (c *scheduleControl) animateTo(target float32) {
 
 func (c *scheduleControl) CreateRenderer() fyne.WidgetRenderer {
 	back := canvas.NewRectangle(color.Transparent)
-	back.CornerRadius = 8
 	back.StrokeWidth = 1
-	back.SetMinSize(fyne.NewSize(25, 30))
-	size := float32(16)
-	if c.isMode {
-		back.CornerRadius = modeTrackRadius - modeTrackInset
-		back.SetMinSize(fyne.NewSize(118, 30))
-		size = sizeBody
-	}
-	if c.timeDisplay {
-		back.SetMinSize(fyne.NewSize(90, 34))
-		size = sizeNumeric
-	}
-	if c.toolbarIcon != nil {
-		size = sizeBody
-	}
-	label := textLine(c.Text, size, ink, true)
-	label.TextStyle.Monospace = c.timeDisplay
+	label := textLine(c.Text, sizeBody, current.muted, true)
 	var face fyne.CanvasObject = label
-	if c.toolbarIcon != nil {
-		icon := canvas.NewImageFromResource(c.toolbarIcon)
-		icon.FillMode = canvas.ImageFillContain
-		icon.SetMinSize(fyne.NewSquareSize(14))
-		face = inset(container.NewHBox(icon, container.NewCenter(label)), 0, 8)
+	var icon *canvas.Image
+	switch c.kind {
+	case kindSegment:
+		back.CornerRadius = modeTrackRadius - modeTrackInset
+		back.SetMinSize(fyne.NewSize(96, 28))
+	case kindToolbar:
+		back.CornerRadius = 9
+		back.SetMinSize(fyne.NewSize(28, 28))
+		label.TextStyle.Bold = false
+		icon = iconImage(c.iconName, current.muted, 15)
+		face = inset(container.New(layout.NewCustomPaddedHBoxLayout(6), container.NewCenter(icon), container.NewCenter(label)), 0, 9)
+	case kindIcon:
+		back.CornerRadius = 9
+		back.SetMinSize(fyne.NewSize(28, 28))
+		icon = iconImage(c.iconName, current.muted, 15)
+		face = icon
+	case kindRound:
+		back.CornerRadius = 11
+		back.SetMinSize(fyne.NewSquareSize(22))
+		icon = iconImage(c.iconName, current.muted, 12)
+		face = icon
+	case kindStop:
+		back.CornerRadius = 12
+		back.SetMinSize(fyne.NewSquareSize(24))
+		icon = iconImage(c.iconName, current.danger, 10)
+		face = icon
+	default:
+		back.CornerRadius = 8
+		back.SetMinSize(fyne.NewSize(25, 28))
+		label.TextSize = 16
 	}
 	content := container.NewStack(back, container.NewCenter(face))
 	renderer := &scheduleControlRenderer{
-		WidgetRenderer: widget.NewSimpleRenderer(content), control: c, back: back, label: label,
+		WidgetRenderer: widget.NewSimpleRenderer(content), control: c, back: back, label: label, icon: icon,
 	}
 	renderer.Refresh()
 	return renderer
@@ -175,38 +221,93 @@ type scheduleControlRenderer struct {
 	control *scheduleControl
 	back    *canvas.Rectangle
 	label   *canvas.Text
+	icon    *canvas.Image
 }
 
 func (r *scheduleControlRenderer) Refresh() {
 	c := r.control
 	r.back.FillColor = color.Transparent
 	r.back.StrokeColor = color.Transparent
+	r.back.Shadow = canvas.Shadow{}
 	r.label.Text = c.Text
-	r.label.Color = muted
-	if c.timeDisplay {
-		r.back.FillColor, r.back.StrokeColor, r.label.Color = backgroundColor(), line, ink
-	}
-	if c.hovered {
-		r.back.FillColor = surface
-		r.label.Color = ink
-		if c.timeDisplay {
-			r.back.StrokeColor = accent
+	foreground := current.muted
+	switch c.kind {
+	case kindSegment:
+		if c.emphasis > 0 {
+			r.back.FillColor = mixColor(withAlpha(current.segOn, 0), current.segOn, c.emphasis)
+			if current.variant == lightPalette.variant {
+				r.back.Shadow = canvas.Shadow{Color: withAlpha(current.ink, uint8(36*c.emphasis)), BlurRadius: 3, Offset: fyne.NewPos(0, 1), Variant: canvas.DropShadow}
+			}
 		}
-	}
-	if c.emphasis > 0 {
-		strength := uint16(76 * c.emphasis)
-		r.back.FillColor = tinted(accent, strength)
-	}
-	if c.selected {
-		r.back.StrokeColor = accent
-		r.label.Color = accent
+		if c.selected {
+			foreground = current.ink
+		}
+	case kindRound:
+		r.back.FillColor = current.hover
+		if c.hovered {
+			foreground = current.ink
+			r.back.FillColor = withAlpha(current.ink, 28)
+		}
+	case kindStop:
+		r.back.FillColor = withAlpha(current.danger, 41)
+		if c.hovered {
+			r.back.FillColor = withAlpha(current.danger, 72)
+		}
+	default:
+		if c.hovered {
+			r.back.FillColor = current.hover
+			foreground = current.ink
+		}
+		if c.emphasis > 0 && c.kind != kindSegment {
+			r.back.FillColor = withAlpha(current.accent, uint8(60*c.emphasis))
+		}
 	}
 	if c.focused {
-		r.back.StrokeColor = ink
-		if !c.selected {
-			r.label.Color = ink
+		r.back.StrokeColor = withAlpha(current.accent, 160)
+		if c.kind != kindSegment {
+			foreground = current.ink
 		}
+	}
+	if c.light {
+		foreground = white
+		if c.kind == kindStop {
+			r.back.FillColor = withAlpha(white, 46)
+		}
+	}
+	r.label.Color = foreground
+	if r.icon != nil {
+		iconColor := foreground
+		if c.kind == kindStop && !c.light {
+			iconColor = current.danger
+		}
+		r.icon.Resource = assets.Icon(c.iconName, iconColor)
+		r.icon.Refresh()
 	}
 	r.back.Refresh()
 	r.label.Refresh()
+}
+
+// segmented draws a row of mutually exclusive choices: a quiet track with a
+// raised thumb behind the selected choice.
+func segmented(options []string, selected int, choose func(int)) fyne.CanvasObject {
+	controls := make([]*scheduleControl, len(options))
+	row := container.NewGridWithColumns(len(options))
+	for i, option := range options {
+		control := newScheduleControl(option, option, true, nil)
+		control.setSelected(i == selected, false)
+		control.OnTapped = func() {
+			if controls[i].selected {
+				return
+			}
+			for j, other := range controls {
+				other.setSelected(j == i, true)
+			}
+			choose(i)
+		}
+		controls[i] = control
+		row.Add(control)
+	}
+	track := canvas.NewRectangle(current.seg)
+	track.CornerRadius = modeTrackRadius
+	return container.NewStack(track, inset(row, modeTrackInset, modeTrackInset))
 }

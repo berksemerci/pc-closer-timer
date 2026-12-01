@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
+	"github.com/berksemerci/pc-closer-timer/internal/clockfmt"
 	"github.com/berksemerci/pc-closer-timer/internal/power"
 	"github.com/berksemerci/pc-closer-timer/internal/update"
 	"github.com/berksemerci/pc-closer-timer/packaging"
@@ -20,33 +20,49 @@ import (
 
 const settingsWidth = 470
 
-// Settings are the user's saved preferences.
+const (
+	timeFormatSystem = "system"
+	timeFormat24     = "24"
+	timeFormat12     = "12"
+)
+
+// Settings are the user's saved preferences. Fyne stores them in the user's
+// configuration folder, so they survive moving the program.
 type Settings struct {
-	Theme        string // themeDark or themeLight
-	Language     string // languageEnglish or languageTurkish
-	CheckUpdates bool   // check GitHub Releases when the app starts
-	ForceClose   bool   // close apps that block shutdown or restart
+	Theme         string // themeLight (default) or themeDark
+	Language      string // languageEnglish (default) or languageTurkish
+	TimeFormat    string // timeFormatSystem (default), timeFormat24 or timeFormat12
+	WidgetOnStart bool   // switch to the widget when a timer starts
+	CheckUpdates  bool   // check GitHub Releases when the app starts
+	ForceClose    bool   // close apps that block shutdown or restart
 }
 
 const (
-	preferenceTheme        = "theme"
-	preferenceLanguage     = "language"
-	preferenceCheckUpdates = "checkUpdates"
-	preferenceForceClose   = "forceClose"
+	preferenceTheme         = "theme"
+	preferenceLanguage      = "language"
+	preferenceTimeFormat    = "timeFormat"
+	preferenceWidgetOnStart = "widgetOnStart"
+	preferenceCheckUpdates  = "checkUpdates"
+	preferenceForceClose    = "forceClose"
 )
 
 func loadSettings(preferences fyne.Preferences) Settings {
 	settings := Settings{
-		Theme:        preferences.StringWithFallback(preferenceTheme, themeDark),
-		Language:     preferences.StringWithFallback(preferenceLanguage, languageEnglish),
-		CheckUpdates: preferences.BoolWithFallback(preferenceCheckUpdates, false),
-		ForceClose:   preferences.BoolWithFallback(preferenceForceClose, false),
+		Theme:         preferences.StringWithFallback(preferenceTheme, themeLight),
+		Language:      preferences.StringWithFallback(preferenceLanguage, languageEnglish),
+		TimeFormat:    preferences.StringWithFallback(preferenceTimeFormat, timeFormatSystem),
+		WidgetOnStart: preferences.BoolWithFallback(preferenceWidgetOnStart, false),
+		CheckUpdates:  preferences.BoolWithFallback(preferenceCheckUpdates, false),
+		ForceClose:    preferences.BoolWithFallback(preferenceForceClose, false),
 	}
-	if settings.Theme != themeLight {
-		settings.Theme = themeDark
+	if settings.Theme != themeDark {
+		settings.Theme = themeLight
 	}
 	if settings.Language != languageTurkish {
 		settings.Language = languageEnglish
+	}
+	if settings.TimeFormat != timeFormat24 && settings.TimeFormat != timeFormat12 {
+		settings.TimeFormat = timeFormatSystem
 	}
 	return settings
 }
@@ -54,6 +70,8 @@ func loadSettings(preferences fyne.Preferences) Settings {
 func (s Settings) save(preferences fyne.Preferences) {
 	preferences.SetString(preferenceTheme, s.Theme)
 	preferences.SetString(preferenceLanguage, s.Language)
+	preferences.SetString(preferenceTimeFormat, s.TimeFormat)
+	preferences.SetBool(preferenceWidgetOnStart, s.WidgetOnStart)
 	preferences.SetBool(preferenceCheckUpdates, s.CheckUpdates)
 	preferences.SetBool(preferenceForceClose, s.ForceClose)
 }
@@ -65,13 +83,14 @@ type UpdateChecker interface {
 
 // Services are the parts of the app the Settings window talks to.
 type Services struct {
-	Version    string
-	Updates    UpdateChecker
-	ForceClose func(bool)
+	Version     string
+	Updates     UpdateChecker
+	ForceClose  func(bool)
+	System12For func() bool // reads the system clock format
 }
 
 func defaultServices() Services {
-	return Services{Version: packaging.Version(), Updates: update.NewChecker()}
+	return Services{Version: packaging.Version(), Updates: update.NewChecker(), System12For: clockfmt.System12Hour}
 }
 
 // SetForceCloseHandler connects the force-close setting to the power service
@@ -98,15 +117,31 @@ type updateState struct {
 	release update.Release
 }
 
-// applyAppearance activates the saved language and palette.
+// applyAppearance activates the saved language, palette, and clock format.
 func (d *Desktop) applyAppearance() {
 	language = d.settings.Language
 	applyPalette(d.settings.Theme)
+	clock12 = d.resolve12Hour()
 	d.app.Settings().SetTheme(Theme())
 }
 
+func (d *Desktop) resolve12Hour() bool {
+	switch d.settings.TimeFormat {
+	case timeFormat12:
+		return true
+	case timeFormat24:
+		return false
+	}
+	if d.services.System12For != nil {
+		return d.services.System12For()
+	}
+	return false
+}
+
+func (d *Desktop) uses12Hour() bool { return clock12 }
+
 // changeSettings saves new settings and redraws every open view when the
-// language or theme changed.
+// language, theme, or clock format changed.
 func (d *Desktop) changeSettings(change func(*Settings)) {
 	previous := d.settings
 	change(&d.settings)
@@ -114,7 +149,7 @@ func (d *Desktop) changeSettings(change func(*Settings)) {
 	if d.settings.ForceClose != previous.ForceClose && d.services.ForceClose != nil {
 		d.services.ForceClose(d.settings.ForceClose && power.ForceCloseSupported)
 	}
-	if d.settings.Theme != previous.Theme || d.settings.Language != previous.Language {
+	if d.settings.Theme != previous.Theme || d.settings.Language != previous.Language || d.settings.TimeFormat != previous.TimeFormat {
 		d.applyAppearance()
 		d.rebuild()
 	}
@@ -170,92 +205,121 @@ func (d *Desktop) showSettings() {
 func (d *Desktop) setSettingsContent() {
 	window := d.settingsWindow
 	window.SetTitle(T("Settings"))
-	close := newScheduleControl("×", T("Close Settings"), false, window.Close)
-	header := inset(container.NewBorder(nil, nil, nil, close, newWindowTitle(window, T("Settings"))), 4, 14)
+	close := newIconControl("x", T("Close Settings"), window.Close)
+	header := inset(container.NewBorder(nil, nil, nil, container.New(layout.NewCustomPaddedLayout(7, 7, 0, 0), close),
+		newWindowTitle(window, T("Settings"))), 0, 12)
 	content := container.NewStack(background(), container.NewBorder(header, nil, nil, nil,
-		inset(d.settingsBody(), 4, 14)))
+		container.New(layout.NewCustomPaddedLayout(2, 14, 14, 14), d.settingsBody())))
 	setRoundedWindowContent(window, content)
-	window.Resize(fyne.NewSize(settingsWidth, content.MinSize().Height+8))
+	window.Resize(fyne.NewSize(settingsWidth, content.MinSize().Height))
 }
 
 func (d *Desktop) settingsBody() fyne.CanvasObject {
-	appearance := segmented([]string{T("Dark"), T("Light")}, boolIndex(d.settings.Theme == themeLight), func(index int) {
-		d.changeSettings(func(s *Settings) {
-			s.Theme = themeDark
-			if index == 1 {
-				s.Theme = themeLight
-			}
+	choose := func(options []string, selected int, apply func(int, *Settings)) fyne.CanvasObject {
+		control := segmented(options, selected, func(index int) {
+			d.changeSettings(func(s *Settings) { apply(index, s) })
 		})
+		width := float32(210)
+		return container.New(layout.NewGridWrapLayout(fyne.NewSize(width, 34)), control)
+	}
+	appearance := choose([]string{T("Dark"), T("Light")}, boolIndex(d.settings.Theme == themeLight), func(i int, s *Settings) {
+		s.Theme = []string{themeDark, themeLight}[i]
 	})
-	languages := segmented([]string{"English", "Türkçe"}, boolIndex(d.settings.Language == languageTurkish), func(index int) {
-		d.changeSettings(func(s *Settings) {
-			s.Language = languageEnglish
-			if index == 1 {
-				s.Language = languageTurkish
-			}
-		})
+	languages := choose([]string{"English", "Türkçe"}, boolIndex(d.settings.Language == languageTurkish), func(i int, s *Settings) {
+		s.Language = []string{languageEnglish, languageTurkish}[i]
+	})
+	formats := []string{timeFormatSystem, timeFormat24, timeFormat12}
+	formatIndex := 0
+	for i, format := range formats {
+		if format == d.settings.TimeFormat {
+			formatIndex = i
+		}
+	}
+	timeFormat := choose([]string{T("System"), T("24 h"), T("12 h")}, formatIndex, func(i int, s *Settings) {
+		s.TimeFormat = formats[i]
+	})
+	countdownView := choose([]string{T("Big screen"), T("Widget")}, boolIndex(d.settings.WidgetOnStart), func(i int, s *Settings) {
+		s.WidgetOnStart = i == 1
 	})
 
-	check := widget.NewButton(T("Check now"), func() { d.checkForUpdates(false) })
+	general := settingsCard(
+		settingRow(T("Appearance"), "", appearance),
+		settingRow(T("Language"), "", languages),
+		settingRow(T("Time format"), T("System uses your computer's setting"), timeFormat),
+		settingRow(T("When a timer starts"), T("Show the countdown here"), countdownView),
+	)
+
+	check := newGhostButton(T("Check now"), "refresh", func() { d.checkForUpdates(false) })
+	check.danger = false
 	if d.updates.status == updateChecking || d.services.Updates == nil {
 		check.Disable()
 	}
-	updates := container.NewBorder(nil, nil, nil, container.NewCenter(check), container.New(layout.NewCustomPaddedVBoxLayout(2),
-		textLine(T("Updates"), sizeCardTitle, ink, true),
-		textLine(Tf("Version %s", d.services.Version), 12, muted, false),
-	))
-	automatic := widget.NewCheck(T("Check for updates when the app starts"), func(enabled bool) {
+	automatic := newToggle(T("Check for updates when the app starts"), d.settings.CheckUpdates, func(enabled bool) {
 		d.changeSettings(func(s *Settings) { s.CheckUpdates = enabled })
 	})
-	automatic.Checked = d.settings.CheckUpdates
+	updates := settingsCard(
+		container.NewBorder(nil, nil, nil, container.NewCenter(check), container.New(layout.NewCustomPaddedVBoxLayout(2),
+			textLine(Tf("Version %s", d.services.Version), sizeBody, current.ink, true), d.updateMessage())),
+		settingRow(T("Check at startup"), T("Looks for a new version when the app opens."), automatic),
+	)
 
-	force := widget.NewCheck(T("Force close open apps"), func(enabled bool) {
+	forceNote := T("On shutdown or restart, apps that are still running are closed without waiting. Unsaved work in them will be lost.")
+	force := newToggle(T("Force close open apps"), d.settings.ForceClose && power.ForceCloseSupported, func(enabled bool) {
 		d.changeSettings(func(s *Settings) { s.ForceClose = enabled })
 	})
-	force.Checked = d.settings.ForceClose && power.ForceCloseSupported
-	forceNote := T("On shutdown or restart, apps that are still running are closed without waiting. Unsaved work in them will be lost.")
 	if !power.ForceCloseSupported {
 		force.Disable()
 		forceNote = T("Not available on this system.")
 	}
+	powerCard := settingsCard(settingRow(T("Force close open apps"), forceNote, force))
 
 	return container.New(layout.NewCustomPaddedVBoxLayout(8),
-		settingRow(T("Appearance"), appearance),
-		settingRow(T("Language"), languages),
-		rule(),
-		updates,
-		d.updateMessage(),
-		automatic,
-		rule(),
-		textLine(T("Power"), sizeCardTitle, ink, true),
-		force,
-		inset(wrappedNote(forceNote), 0, 4),
+		sectionTitle(T("General")), general,
+		sectionTitle(T("Updates")), updates,
+		sectionTitle(T("Power")), powerCard,
 	)
 }
 
+func sectionTitle(text string) fyne.CanvasObject {
+	return inset(textLine(upper(text), sizeCaption, current.muted, true), 2, 2)
+}
+
+func settingsCard(rows ...fyne.CanvasObject) fyne.CanvasObject {
+	return glassPanel(container.New(layout.NewCustomPaddedVBoxLayout(10), rows...), 16, 12, 14)
+}
+
+// settingRow puts a title (and an optional note) on the left and the control
+// on the right. Long notes wrap.
+func settingRow(title, note string, control fyne.CanvasObject) fyne.CanvasObject {
+	labels := container.New(layout.NewCustomPaddedVBoxLayout(1), textLine(title, sizeBody, current.ink, true))
+	if note != "" {
+		labels.Add(wrappedNote(note))
+	}
+	centered := container.NewVBox(layout.NewSpacer(), labels, layout.NewSpacer())
+	return container.NewBorder(nil, nil, nil, container.NewCenter(control), centered)
+}
+
 func (d *Desktop) updateMessage() fyne.CanvasObject {
+	note := func(text string, shade color.Color) fyne.CanvasObject { return textLine(text, 12, shade, false) }
 	switch d.updates.status {
 	case updateChecking:
-		return textLine(T("Checking…"), 12, muted, false)
+		return note(T("Checking…"), current.muted)
 	case updateLatest:
-		return textLine(T("You have the latest version."), 12, muted, false)
+		return note(T("You have the latest version."), current.muted)
 	case updateFailed:
-		return textLine(T("Could not check for updates."), 12, amber, false)
+		return note(T("Could not check for updates."), current.warnText)
 	case updateAvailable:
 		link := update.ReleasesPage
 		if d.updates.release.URL != "" {
 			link = d.updates.release.URL
 		}
 		target, _ := url.Parse(link)
-		return container.NewHBox(
-			container.NewCenter(textLine(Tf("Version %s is available.", d.updates.release.Version), 12, accent, true)),
+		return container.New(layout.NewCustomPaddedHBoxLayout(4),
+			container.NewCenter(textLine(Tf("Version %s is available.", d.updates.release.Version), 12, current.accent, true)),
 			widget.NewHyperlink(T("Download"), target),
 		)
 	default:
-		// Reserve the line so the window keeps its size after a check.
-		spacer := canvas.NewRectangle(color.Transparent)
-		spacer.SetMinSize(fyne.NewSize(0, 16))
-		return spacer
+		return note(T("Check GitHub for a newer version."), current.muted)
 	}
 }
 
@@ -297,41 +361,12 @@ func (d *Desktop) refreshSettings() {
 	}
 }
 
-func settingRow(label string, control fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewBorder(nil, nil, container.NewCenter(textLine(label, sizeCardTitle, ink, true)), control)
-}
-
 func wrappedNote(text string) fyne.CanvasObject {
 	label := widget.NewLabel(text)
 	label.Wrapping = fyne.TextWrapWord
 	label.Importance = widget.LowImportance
 	label.SizeName = theme.SizeNameCaptionText
-	return label
-}
-
-// segmented draws a row of mutually exclusive choices in the same style as
-// the delay/clock selector.
-func segmented(options []string, selected int, choose func(int)) fyne.CanvasObject {
-	controls := make([]*scheduleControl, len(options))
-	row := container.NewGridWithColumns(len(options))
-	for i, option := range options {
-		control := newScheduleControl(option, option, true, nil)
-		control.setSelected(i == selected, false)
-		control.OnTapped = func() {
-			if controls[i].selected {
-				return
-			}
-			for j, other := range controls {
-				other.setSelected(j == i, true)
-			}
-			choose(i)
-		}
-		controls[i] = control
-		row.Add(control)
-	}
-	track := canvas.NewRectangle(surface)
-	track.CornerRadius, track.StrokeColor, track.StrokeWidth = modeTrackRadius, line, 1
-	return container.NewStack(track, inset(row, modeTrackInset, modeTrackInset))
+	return container.New(layout.NewCustomPaddedLayout(-7, -7, -8, 0), label)
 }
 
 func boolIndex(value bool) int {

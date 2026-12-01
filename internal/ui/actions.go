@@ -13,22 +13,34 @@ import (
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
 )
 
+const tileWidth, tileHeight = 212, 56
+
 type actionOption struct {
 	action timer.Action
 	title  string
 	detail string
 	start  string
 	tone   color.Color
+	icon   string
 }
 
-// actionOptions returns the actions in the active language and palette.
-// Titles stay in English; translate them with T when displaying.
+// actionOptions returns the actions in the active palette. Text stays in
+// English; translate it with T when displaying.
 func actionOptions() []actionOption {
 	return []actionOption{
-		{timer.ActionShutdown, "Shut down", "Power off this computer", "Schedule shutdown", accent},
-		{timer.ActionRestart, "Restart", "Reboot this computer", "Schedule restart", violet},
-		{timer.ActionSleep, "Sleep", "Keep your session open", "Schedule sleep", amber},
+		{timer.ActionShutdown, "Shut down", "Power off this computer", "Schedule shutdown", current.accent, "power"},
+		{timer.ActionRestart, "Restart", "Reboot this computer", "Schedule restart", current.violet, "restart"},
+		{timer.ActionSleep, "Sleep", "Keep your session open", "Schedule sleep", current.amber, "moon"},
 	}
+}
+
+func optionFor(action timer.Action) actionOption {
+	for _, option := range actionOptions() {
+		if option.action == action {
+			return option
+		}
+	}
+	return actionOptions()[0]
 }
 
 // actionName returns the untranslated title of an action, such as "Shut down".
@@ -50,7 +62,7 @@ func actionHeading(action timer.Action) string {
 
 func (d *Desktop) actionCards() *fyne.Container {
 	options := actionOptions()
-	cards := container.NewVBox()
+	cards := container.New(layout.NewCustomPaddedVBoxLayout(6))
 	buttons := make([]*actionTile, len(options))
 	selectAction := func(index int) {
 		d.action = options[index].action
@@ -105,90 +117,93 @@ func (t *actionTile) AccessibilityLabel() string {
 }
 
 func (t *actionTile) CreateRenderer() fyne.WidgetRenderer {
-	background := canvas.NewRectangle(surface)
-	background.CornerRadius = 16
+	background := canvas.NewRectangle(color.Transparent)
+	background.CornerRadius = radiusTile
 	background.StrokeWidth = 1
-	background.SetMinSize(fyne.NewSize(188, 46))
-	chipColor := tinted(t.option.tone, 30)
-	chip := canvas.NewRectangle(chipColor)
-	chip.CornerRadius = 9
-	chip.SetMinSize(fyne.NewSquareSize(28))
-	icon := actionGlyph(t.option, chipColor)
+	background.SetMinSize(fyne.NewSize(tileWidth, tileHeight))
+	chip := canvas.NewRectangle(tinted(t.option.tone, 46))
+	chip.CornerRadius = 11
+	chip.SetMinSize(fyne.NewSquareSize(36))
+	icon := iconImage(t.option.icon, t.option.tone, 18)
 	badge := container.NewStack(chip, container.NewCenter(icon))
-	marker := canvas.NewRectangle(color.Transparent)
-	marker.CornerRadius = 4
-	marker.StrokeWidth = 1
-	marker.SetMinSize(fyne.NewSquareSize(8))
-	labels := container.New(layout.NewCustomPaddedVBoxLayout(2),
-		textLine(T(t.option.title), sizeCardTitle, ink, true), textLine(T(t.option.detail), sizeCaption, muted, false))
-	content := container.NewBorder(nil, nil, container.NewCenter(badge), container.NewCenter(marker),
-		labels)
-	stack := container.NewStack(background, inset(content, 5, 8))
+	radio := canvas.NewCircle(color.Transparent)
+	radio.StrokeWidth = 1.5
+	dot := canvas.NewCircle(t.option.tone)
+	radioBox := container.New(&radioLayout{}, radio, dot)
+	title := textLine(T(t.option.title), sizeCardTitle, current.ink, true)
+	detail := textLine(T(t.option.detail), sizeCaption, current.muted, false)
+	labels := container.New(layout.NewCustomPaddedVBoxLayout(1), title, detail)
+	stack := container.NewStack(background, container.New(&tileLayout{}, badge, labels, radioBox))
 	renderer := &actionTileRenderer{
 		WidgetRenderer: widget.NewSimpleRenderer(stack),
-		tile:           t, background: background, marker: marker,
+		tile:           t, background: background, radio: radio, dot: dot, title: title,
 	}
 	renderer.Refresh()
 	return renderer
 }
 
-func actionGlyph(option actionOption, background color.Color) fyne.CanvasObject {
-	const size = 22
-	bounds := canvas.NewRectangle(color.Transparent)
-	bounds.SetMinSize(fyne.NewSquareSize(size))
-	arc := func(start, end float32) *canvas.Arc {
-		shape := canvas.NewArc(start, end, .78, option.tone)
-		shape.Move(fyne.NewPos(2, 2))
-		shape.Resize(fyne.NewSquareSize(18))
-		return shape
-	}
-	stroke := func(x1, y1, x2, y2 float32) *canvas.Line {
-		shape := canvas.NewLine(option.tone)
-		shape.Position1 = fyne.NewPos(x1, y1)
-		shape.Position2 = fyne.NewPos(x2, y2)
-		shape.StrokeWidth = 2
-		return shape
-	}
-	var glyph fyne.CanvasObject
-	switch option.action {
-	case timer.ActionShutdown:
-		glyph = container.NewWithoutLayout(arc(38, 322), stroke(11, 2, 11, 11))
-	case timer.ActionRestart:
-		glyph = container.NewWithoutLayout(arc(65, 370), stroke(12, 4, 15, 4), stroke(15, 4, 15, 1))
-	case timer.ActionSleep:
-		moon := canvas.NewCircle(option.tone)
-		moon.Move(fyne.NewPos(3, 3))
-		moon.Resize(fyne.NewSquareSize(16))
-		cutout := canvas.NewCircle(background)
-		cutout.Move(fyne.NewPos(8, 1))
-		cutout.Resize(fyne.NewSquareSize(14))
-		glyph = container.NewWithoutLayout(moon, cutout)
-	}
-	return container.NewStack(bounds, glyph)
+// tileLayout puts the icon chip at the left, the labels right after it, and
+// the radio at the right, all vertically centered, so every tile lines up.
+type tileLayout struct{}
+
+func (*tileLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	labels := objects[1].MinSize()
+	return fyne.NewSize(10+36+10+labels.Width+10+14+12, max(36, labels.Height))
+}
+
+func (*tileLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	centerY := func(height float32) float32 { return (size.Height - height) / 2 }
+	objects[0].Resize(fyne.NewSquareSize(36))
+	objects[0].Move(fyne.NewPos(10, centerY(36)))
+	labels := objects[1].MinSize()
+	objects[1].Resize(fyne.NewSize(size.Width-10-36-10-14-12-8, labels.Height))
+	objects[1].Move(fyne.NewPos(10+36+10, centerY(labels.Height)))
+	objects[2].Resize(fyne.NewSquareSize(14))
+	objects[2].Move(fyne.NewPos(size.Width-12-14, centerY(14)))
+}
+
+// radioLayout draws a 14 px ring with an optional 6 px dot.
+type radioLayout struct{}
+
+func (*radioLayout) MinSize([]fyne.CanvasObject) fyne.Size { return fyne.NewSquareSize(14) }
+func (*radioLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	objects[0].Resize(fyne.NewSquareSize(14))
+	objects[0].Move(fyne.NewPos((size.Width-14)/2, (size.Height-14)/2))
+	objects[1].Resize(fyne.NewSquareSize(6))
+	objects[1].Move(fyne.NewPos((size.Width-6)/2, (size.Height-6)/2))
 }
 
 type actionTileRenderer struct {
 	fyne.WidgetRenderer
 	tile       *actionTile
 	background *canvas.Rectangle
-	marker     *canvas.Rectangle
+	radio      *canvas.Circle
+	dot        *canvas.Circle
+	title      *canvas.Text
 }
 
 func (r *actionTileRenderer) Refresh() {
-	r.background.FillColor = surface
-	r.background.StrokeColor = line
-	r.marker.FillColor = color.Transparent
-	r.marker.StrokeColor = muted
+	tone := r.tile.option.tone
+	r.background.FillColor = color.Transparent
+	r.background.StrokeColor = color.Transparent
+	r.radio.StrokeColor = withAlpha(current.muted, 150)
+	r.dot.Hidden = true
+	if r.tile.hovered {
+		r.background.FillColor = current.hover
+	}
 	if r.tile.selected {
-		r.background.FillColor = tinted(r.tile.option.tone, 22)
-		r.background.StrokeColor = r.tile.option.tone
-		r.marker.FillColor = r.tile.option.tone
-		r.marker.StrokeColor = r.tile.option.tone
+		r.background.FillColor = tinted(tone, 36)
+		r.background.StrokeColor = withAlpha(tone, 140)
+		r.radio.StrokeColor = tone
+		r.dot.Hidden = false
 	}
-	if r.tile.focused || r.tile.hovered {
-		r.background.StrokeColor = ink
+	if r.tile.focused {
+		r.background.StrokeColor = withAlpha(current.ink, 120)
 	}
+	r.title.Text = T(r.tile.option.title)
 	r.background.Refresh()
-	r.marker.Refresh()
+	r.radio.Refresh()
+	r.dot.Refresh()
+	r.title.Refresh()
 	r.WidgetRenderer.Refresh()
 }

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"image/color"
 	"testing"
 	"time"
 
@@ -16,7 +17,7 @@ import (
 func TestActionTilesActivateByPointerAndKeyboard(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
-	d := &Desktop{startButton: widget.NewButton("", nil)}
+	d := &Desktop{startButton: newPrimaryButton("", "timer", nil)}
 	cards := d.actionCards()
 	restart := cards.Objects[1].(*actionTile)
 	test.Tap(restart)
@@ -118,14 +119,8 @@ func TestTimingControlsKeepSelectionAndGeometry(t *testing.T) {
 	if clock.emphasis != 1 || delay.emphasis != 0 || clock.AccessibilityLabel() != "At a clock time, selected" {
 		t.Fatal("clock selection did not settle or announce its selected state")
 	}
-	if d.clock.Size().Width > 100 {
-		t.Fatalf("clock input is wider than the compact design: %v", d.clock.Size())
-	}
-	position := app.Driver().AbsolutePositionForObject(d.clock)
-	readout := app.Driver().AbsolutePositionForObject(d.clockBox)
-	if position.X >= readout.X+d.clockBox.Size().Width/2 ||
-		abs(position.Y+d.clock.Size().Height/2-readout.Y-d.clockBox.Size().Height/2) > 1 {
-		t.Fatalf("clock control is not left-aligned and vertically centered: %v", position)
+	if d.clockIn == nil || d.clockIn.hour.Size().Width > 40 || d.clockIn.minute.Size().Width > 40 {
+		t.Fatal("clock input is missing or wider than the compact design")
 	}
 	if got := app.Driver().AbsolutePositionForObject(d.feedback); got != feedbackPosition {
 		t.Fatalf("switching modes moved the feedback from %v to %v", feedbackPosition, got)
@@ -147,58 +142,69 @@ func walkContents(obj fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 	}
 }
 
-func TestClockPickerAppliesOrDiscardsChanges(t *testing.T) {
+func TestTimeFieldsAcceptTyping(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 	app.Settings().SetTheme(Theme())
 	d := New(app, nil)
+	field := d.minutes.field
+	d.window.Canvas().Focus(field)
+	field.TypedRune('4')
+	field.TypedRune('5')
+	if d.minutes.value != 45 || d.scheduleRequest().Duration != time.Hour+45*time.Minute {
+		t.Fatalf("typed minutes did not reach the schedule: %d", d.minutes.value)
+	}
+	field.TypedRune('9')
+	field.TypedRune('9')
+	d.window.Canvas().Unfocus()
+	if d.minutes.value != 59 {
+		t.Fatalf("typed minutes were not clamped: %d", d.minutes.value)
+	}
+	d.window.Canvas().Focus(field)
+	field.TypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	field.TypedRune('7')
+	field.TypedKey(&fyne.KeyEvent{Name: fyne.KeyEscape})
+	if d.minutes.value != 7 {
+		t.Fatalf("arrow keys and typing did not update the value: %d", d.minutes.value)
+	}
+
 	d.mode = timer.ModeClock
-	selectTime := func(confirm bool) {
-		popup := d.newClockPicker()
-		popup.Show()
-		var hourDown, minuteUp *scheduleControl
-		var cancel, apply *widget.Button
-		walkContents(popup.Content, func(object fyne.CanvasObject) {
-			switch item := object.(type) {
-			case *scheduleControl:
-				switch item.AccessibilityLabel() {
-				case "Decrease hours":
-					hourDown = item
-				case "Increase minutes":
-					minuteUp = item
-				}
-			case *widget.Button:
-				switch item.Text {
-				case "Cancel":
-					cancel = item
-				case "Use time":
-					apply = item
-				}
-			case *widget.Entry:
-				t.Error("clock picker must have no editable text entry")
-			}
-		})
-		if hourDown == nil || minuteUp == nil || cancel == nil || apply == nil {
-			t.Fatal("clock picker is missing controls")
-		}
-		test.Tap(hourDown)
-		test.Tap(minuteUp)
-		if confirm {
-			test.Tap(apply)
-		} else {
-			test.Tap(cancel)
-		}
-		if popup.Visible() {
-			t.Fatal("the picker did not close")
-		}
+	d.window.Canvas().Focus(d.clockIn.hour)
+	d.clockIn.hour.TypedRune('0')
+	d.clockIn.hour.TypedRune('7')
+	d.window.Canvas().Focus(d.clockIn.minute)
+	d.clockIn.minute.TypedRune('0')
+	d.clockIn.minute.TypedRune('5')
+	d.window.Canvas().Unfocus()
+	if request := d.scheduleRequest(); request.Hour != 7 || request.Minute != 5 {
+		t.Fatalf("typed clock time = %02d:%02d, want 07:05", request.Hour, request.Minute)
 	}
-	selectTime(false)
-	if d.clock.Text != "23:30" || d.scheduleRequest().Hour != 23 || d.scheduleRequest().Minute != 30 {
-		t.Fatal("cancel changed the schedule")
+}
+
+func TestTwelveHourClockUsesPeriods(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Preferences().SetString(preferenceTimeFormat, timeFormat12)
+	defer func() { clock12 = false }()
+	d := New(app, nil)
+	if !d.uses12Hour() || d.clockIn.hour.value != 11 || d.clockIn.hour.maximum != 12 {
+		t.Fatalf("23:30 should show as 11 PM in the 12-hour clock (hour field %d)", d.clockIn.hour.value)
 	}
-	selectTime(true)
-	if d.clock.Text != "22:31" || d.scheduleRequest().Hour != 22 || d.scheduleRequest().Minute != 31 {
-		t.Fatal("the confirmed time did not reach the schedule")
+	var am *scheduleControl
+	walkContents(d.clockIn.content, func(object fyne.CanvasObject) {
+		if control, ok := object.(*scheduleControl); ok && control.Text == "AM" {
+			am = control
+		}
+	})
+	if am == nil {
+		t.Fatal("the AM/PM choice is missing")
+	}
+	test.Tap(am)
+	if d.clockHour != 11 {
+		t.Fatalf("choosing AM gave hour %d, want 11", d.clockHour)
+	}
+	if got := formatTarget(time.Date(2026, 12, 1, 23, 5, 0, 0, time.Local)); got != "Tue, Dec 1 · 11:05 PM" {
+		t.Fatalf("formatTarget = %q", got)
 	}
 }
 
@@ -266,14 +272,23 @@ func TestCompactWidgetShowsProgressAndActionState(t *testing.T) {
 	})
 	d.compactWindow.Content().Resize(fyne.NewSize(compactWidth, compactHeight))
 	if view.digits.Text != "00:00:08" || view.status.Text != "Soon" || !view.cancel.Visible() ||
-		view.meter.fraction != .8 || view.fill.FillColor != amber || view.fill.Size().Width <= 0 ||
+		view.meter.fraction != .8 || view.fill.StartColor != color.Color(warnYellow) || view.fill.Size().Width <= 0 ||
+		!view.sweep.Visible() || view.sweepAt.progress != 1 || view.sweepSolid.EndColor != color.Color(withAlpha(warnYellow, 168)) ||
 		view.progress.Position().Y >= compactHeight || app.Driver().AbsolutePositionForObject(view.cancel).X <= 0 {
 		t.Fatalf("widget warning or controls missing: status=%q progress=%v cancel at %v",
 			view.status.Text, view.fill.Size(), app.Driver().AbsolutePositionForObject(view.cancel))
 	}
 
+	d.refresh(timer.Snapshot{
+		Action: timer.ActionSleep, Phase: timer.PhaseWarning,
+		Initial: 40 * time.Second, Remaining: 2 * time.Second, Target: target,
+	})
+	if view.status.Color != color.Color(current.danger) || view.sweepSolid.EndColor.(color.NRGBA).R != 244 {
+		t.Fatal("the last three seconds are not red")
+	}
+
 	d.refresh(timer.Snapshot{Phase: timer.PhaseIdle})
-	if view.cancel.Visible() || view.meter.fraction != 0 || view.fill.Size().Width != 0 ||
+	if view.sweep.Visible() || view.cancel.Visible() || view.meter.fraction != 0 || view.fill.Size().Width != 0 ||
 		view.digits.Text != "00:00:00" || view.status.Text != "Ready" {
 		t.Fatal("widget did not reset after returning to idle")
 	}
@@ -297,7 +312,7 @@ func TestTitleControlsAlignAndAboutFitsWithoutScroll(t *testing.T) {
 		switch control.accessibleName {
 		case "Widget", "Settings", "About", "Minimize to system tray", "Quit and cancel any scheduled action":
 			found++
-			if position := app.Driver().AbsolutePositionForObject(control); position.Y != 6 || control.Size().Height != 30 {
+			if position := app.Driver().AbsolutePositionForObject(control); position.Y != 7 || control.Size().Height != 28 {
 				t.Errorf("%s is not aligned with the title controls: position %v, size %v",
 					control.accessibleName, position, control.Size())
 			}

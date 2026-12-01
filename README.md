@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/app-icon.png" alt="PC Closer icon" width="112" height="112">
+<img src="packaging/icons/pc-closer.png" alt="PC Closer icon" width="112" height="112">
 
 # PC Closer
 
@@ -35,19 +35,21 @@ PC Closer turns your computer off, restarts it, or puts it to sleep at the momen
 ## Features
 
 - **Three power actions** — shut down, restart, or sleep.
-- **Two ways to schedule** — after a delay (hours / minutes / seconds) or at a local 24-hour clock time. If that time has already passed today, it rolls over to tomorrow.
-- **Live estimate** — see exactly when the action will run (“Runs around Mon, Nov 30 · 22:00”) before you commit.
-- **Countdown ring** — a progress ring with a monospaced timer and the exact scheduled time.
-- **Final warning** — the last 10 seconds turn amber, and you can still cancel.
-- **Compact widget** — a slim 320 × 52 bar that shows the remaining time, with cancel and restore buttons.
+- **Two ways to schedule** — after a delay (hours / minutes / seconds) or at a local clock time. Type the numbers or use the − and + buttons. If the clock time has already passed today, it rolls over to tomorrow.
+- **Live estimate** — see exactly when the action will run (“Runs around Tue, Dec 1 · 22:00”) before you commit.
+- **Countdown ring** — a progress ring with a monospaced timer and the exact scheduled time. It turns yellow for the last 10 seconds and red for the last 3.
+- **Clear endings** — cancelling turns the window red and says which action was cancelled before returning to scheduling. When the timer finishes, the window fades to gray and shows “Shutting down…”, “Restarting…”, or “Going to sleep…”.
+- **Compact widget** — a slim 350 × 52 always-on-top bar. In the final seconds a fill sweeps across it each second, yellow and then red. You can make the app switch to the widget automatically when a timer starts.
 - **System tray** — minimize to the tray and the timer keeps running. Restore or quit from the tray menu.
 - **Safe by design** — only fixed, allowlisted system commands are used, closing the app cancels any pending action, and a dry-run mode lets you test without running anything (see [Power actions](#power-actions)).
-- **Dark and light themes** — switch at any time in Settings. The choice is remembered.
+- **Light and dark themes** — a gradient backdrop with translucent cards. Light is the default.
 - **English and Turkish** — the whole interface, including dates and messages, is available in both languages. English is the default.
+- **12- or 24-hour clock** — follows your system setting, or choose one in Settings.
 - **Update check** — check GitHub Releases for a new version on demand, or automatically at startup.
 - **Force close** — optionally close apps that are still running instead of waiting for them on shutdown or restart (Windows and Linux).
-- **Offline first** — no network access unless you check for updates, and no HTTP listener. Inter and JetBrains Mono are embedded in the binary.
-- **Cross-platform** — native builds for Windows x64, Linux x64, macOS Apple Silicon, and macOS Intel.
+- **Stays put** — settings and logs live in your user profile, so moving the program keeps them.
+- **Offline first** — no network access unless you check for updates, and no HTTP listener. The Allo and Geist Mono typefaces are embedded in the binary.
+- **Cross-platform** — native builds for Windows x64, Linux x64, macOS Apple Silicon, and macOS Intel, each with the app icon.
 
 ## Screenshots
 
@@ -57,33 +59,40 @@ PC Closer turns your computer off, restarts it, or puts it to sleep at the momen
     <td width="50%"><img src="docs/screenshots/running.png" alt="Countdown running for a scheduled shutdown"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>At a clock time</b> — schedule for a specific local time</sub></td>
+    <td align="center"><sub><b>At a clock time</b> — type the time or step it</sub></td>
     <td align="center"><sub><b>Countdown</b> — progress ring and exact target time</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/warning.png" alt="Final 10 second warning in amber"></td>
-    <td width="50%"><img src="docs/screenshots/about.png" alt="About window with Codnect credits"></td>
+    <td width="50%"><img src="docs/screenshots/warning.png" alt="Final 10 second warning with a yellow ring"></td>
+    <td width="50%"><img src="docs/screenshots/cancelled.png" alt="Red cancel screen saying the shutdown was cancelled"></td>
   </tr>
   <tr>
-    <td align="center"><sub><b>Final warning</b> — the last 10 seconds, still cancellable</sub></td>
+    <td align="center"><sub><b>Final warning</b> — yellow for 10 seconds, red for the last 3</sub></td>
+    <td align="center"><sub><b>Cancelled</b> — red spreads from the button, then back to scheduling</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/done.png" alt="Gray screen saying Shutting down"></td>
+    <td width="50%"><img src="docs/screenshots/main-dark-tr.png" alt="Main window in the dark theme and Turkish"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Action starting</b> — the window fades to gray</sub></td>
+    <td align="center"><sub><b>Dark theme in Turkish</b></sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/settings.png" alt="Settings window"></td>
+    <td width="50%"><img src="docs/screenshots/about.png" alt="About window with Codnect and Allo credits"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Settings</b> — theme, language, clock, widget, updates, force close</sub></td>
     <td align="center"><sub><b>About</b> — credits and licenses</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/screenshots/settings.png" alt="Settings window with theme, language, update and force close options"></td>
-    <td width="50%"><img src="docs/screenshots/main-light-tr.png" alt="Main window in the light theme and Turkish"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><b>Settings</b> — theme, language, updates, and force close</sub></td>
-    <td align="center"><sub><b>Light theme in Turkish</b></sub></td>
   </tr>
 </table>
 
 <p align="center">
   <img src="docs/screenshots/compact.png" alt="Compact countdown widget" width="480"><br>
-  <sub><b>Compact widget</b> — keep an eye on the countdown without the full window</sub>
+  <sub><b>Widget</b> — keep an eye on the countdown without the full window</sub><br><br>
+  <img src="docs/screenshots/widget-states.png" alt="Widget in its yellow warning, red warning, cancelled, and starting states" width="480"><br>
+  <sub>Final seconds, cancelled, and starting</sub>
 </p>
 
 ## Download
@@ -92,10 +101,10 @@ Get the latest version from [**GitHub Releases**](https://github.com/berksemerci
 
 | Platform | Archive | Launch after extracting |
 | --- | --- | --- |
-| Windows x64 | `PC-Closer-v1.0.0-windows-amd64.zip` | Open `PC Closer.exe` |
-| Linux x64 | `PC-Closer-v1.0.0-linux-amd64.tar.gz` | Run `./pc-closer` from a desktop session |
-| macOS Apple Silicon | `PC-Closer-v1.0.0-darwin-arm64.tar.gz` | Open `PC Closer.app` |
-| macOS Intel | `PC-Closer-v1.0.0-darwin-amd64.tar.gz` | Open `PC Closer.app` |
+| Windows x64 | `PC-Closer-v1.1.7-windows-amd64.zip` | Open `PC Closer.exe` |
+| Linux x64 | `PC-Closer-v1.1.7-linux-amd64.tar.gz` | Run `./install.sh` to add it to your applications menu with its icon, or run `./pc-closer` |
+| macOS Apple Silicon | `PC-Closer-v1.1.7-darwin-arm64.tar.gz` | Open `PC Closer.app` |
+| macOS Intel | `PC-Closer-v1.1.7-darwin-amd64.tar.gz` | Open `PC Closer.app` |
 
 - **Linux** builds target Ubuntu 24.04 and compatible distributions with the desktop graphics libraries installed.
 - **macOS** builds are ad-hoc signed and not notarized, so Gatekeeper may block them on first launch. Right-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**.
@@ -107,10 +116,19 @@ Open **Settings** from the title bar. Changes apply immediately, keep any runnin
 
 | Setting | Options | Default |
 | --- | --- | --- |
-| Appearance | Dark or Light | Dark |
+| Appearance | Light or Dark | Light |
 | Language | English or Türkçe | English |
-| Updates | **Check now**, and *Check for updates when the app starts* | Off |
+| Time format | System, 24 h, or 12 h (AM/PM) | System |
+| When a timer starts | Stay on the big screen or switch to the widget | Big screen |
+| Updates | **Check now**, and *Check at startup* | Off |
 | Force close open apps | On or off | Off |
+
+**Where things are saved.** Settings and logs are kept in your user profile, not next to the program, so moving or updating the app keeps them.
+
+| | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| Settings | `%APPDATA%\fyne\com.pccloser.timer` | `~/Library/Preferences/fyne/com.pccloser.timer` | `~/.config/fyne/com.pccloser.timer` |
+| Logs | `%LOCALAPPDATA%\PC Closer\logs` | `~/Library/Logs/PC Closer` | `~/.local/state/pc-closer/logs` |
 
 **Updates.** PC Closer only contacts the network when you click **Check now** or turn on the startup check. It reads the latest release from the GitHub API and, when a newer version exists, shows a download link to the release page. Nothing is downloaded or installed automatically.
 
@@ -178,7 +196,9 @@ For a Windows executable that opens without a console window:
 go build -ldflags=-H=windowsgui -o dist-go/pc-closer.exe ./cmd/pc-closer
 ```
 
-To produce a release-style archive locally, run `pwsh -File scripts/package-desktop.ps1` on the target OS. The script also needs `objdump` on Windows, `tar` and `ldd` on Linux, or `tar` and the Xcode command-line tools on macOS.
+To produce a release-style archive locally, run `pwsh -File scripts/package-desktop.ps1` on the target OS. The script also needs `objdump` and `windres` on Windows, `tar` and `ldd` on Linux, or `tar` and the Xcode command-line tools on macOS.
+
+**App icon.** The icon is drawn by `scripts/make-icon.py` (needs Pillow), which writes the `.ico`, `.icns`, and `.png` files in `packaging/icons` and the in-app logo. On Windows, the icon and version information are linked into the executable from `cmd/pc-closer/rsrc_windows_amd64.syso`; regenerate it with `scripts/windows-resource.ps1` after changing the icon or `packaging/VERSION`. macOS bundles use `pc-closer.icns`, and the Linux archive includes the PNG, a `.desktop` entry, and `install.sh`.
 
 **Tests**
 
@@ -186,7 +206,7 @@ To produce a release-style archive locally, run `pwsh -File scripts/package-desk
 go test ./...                 # native desktop toolchain
 go test -tags ci ./...        # headless Fyne driver
 go vet ./...
-go test -race ./internal/timer ./internal/scheduler ./internal/power
+go test -race ./internal/timer ./internal/scheduler ./internal/power ./internal/update ./internal/clockfmt
 ```
 
 Tests use fake power services and never shut down the machine. CI runs the same checks and packages the app on Windows, Linux, and macOS for every push.
@@ -194,16 +214,17 @@ Tests use fake power services and never shut down the machine. CI runs the same 
 ## Architecture
 
 ```text
-cmd/pc-closer          Entry point: creates the Procyon application
+cmd/pc-closer          Entry point: creates the Procyon application; Windows icon and version resource
 internal/bootstrap     Procyon runner that owns the Fyne event loop and app lifecycle
 internal/timer         Timer state machine: single source of truth, final warning, at-most-once execution
 internal/scheduler     Chrono adapter with exact-deadline precision and cancellation
 internal/power         Allowlisted native power commands and force close, behind build constraints
 internal/update        GitHub Releases update check
-internal/logging       Logy-backed structured logger
-internal/ui            Fyne views: main window, compact widget, clock picker, Settings, About, themes, translations
-packaging              Version number and platform packaging files
-assets                 App icon and embedded Inter / JetBrains Mono fonts
+internal/clockfmt      Reads whether the system uses a 12- or 24-hour clock
+internal/logging       Logy-backed logger that writes to the user's log folder
+internal/ui            Fyne views: main window, widget, time fields, Settings, About, themes, effects, translations
+packaging              Version number, icons, and per-platform packaging files
+assets                 In-app logo, line icons, and the embedded Allo and Geist Mono fonts
 ```
 
 How it fits together:
@@ -227,12 +248,14 @@ PC Closer would not exist in its current form without the open-source work of [*
 Thanks also to:
 
 - [**Fyne**](https://fyne.io/) ([@fyne-io](https://github.com/fyne-io)) — the cross-platform GUI toolkit behind every window, widget, and tray menu (BSD 3-Clause).
-- [**Inter**](https://rsms.me/inter/) and [**JetBrains Mono**](https://www.jetbrains.com/lp/mono/) — the embedded typefaces (SIL Open Font License 1.1). Their notices are in [`assets/fonts`](assets/fonts).
+- [**Allo**](https://allo.joshpuckett.me/) by [Josh Puckett](https://github.com/joshpuckett/allo) — the interface typeface, built on Inter. PC Closer embeds static Regular and SemiBold instances at roundness 40 (SIL Open Font License 1.1).
+- [**Geist Mono**](https://github.com/vercel/geist-font) by Vercel — the countdown digits (SIL Open Font License 1.1).
+- Both font notices are in [`assets/fonts`](assets/fonts).
 - The **Go team** for a language and toolchain that make native, single-binary desktop apps this approachable.
 
 ## Project history
 
-The first version of PC Closer was built with Tauri, Rust, React, and TypeScript. Version 1.0.0 is a full rewrite in Go that keeps the same features and design while shipping a single native binary for each platform. The legacy Tauri source remains in the repository (`src/`, `src-tauri/`) for comparison. See the [original README](https://github.com/berksemerci/pc-closer-timer/blob/c64c83347f7fe832bcb5e3f5dc983c390a2d9cd8/README.md) to run it.
+The first version of PC Closer was built with Tauri, Rust, React, and TypeScript. Version 1.0.0 is a full rewrite in Go that keeps the same features while shipping a single native binary for each platform. Version 1.1.7 brings a new design (gradient backdrop, translucent cards, the Allo typeface, and a new app icon), typed time entry, the 12-hour clock, Turkish, Settings, and animated cancel and finish states. The legacy Tauri source remains in the repository (`src/`, `src-tauri/`) for comparison. See the [original README](https://github.com/berksemerci/pc-closer-timer/blob/c64c83347f7fe832bcb5e3f5dc983c390a2d9cd8/README.md) to run it.
 
 ## Support
 

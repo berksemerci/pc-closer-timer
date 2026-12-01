@@ -25,6 +25,10 @@ type Runner struct {
 }
 
 func NewRunner() *Runner {
+	// Logs go to the user's folder so they survive moving the program.
+	if dir, err := logging.Dir(); err == nil {
+		_ = logging.ConfigureFile(dir)
+	}
 	schedulerService := scheduler.NewChrono()
 	powerService := power.NewFromEnvironment()
 	return &Runner{
