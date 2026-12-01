@@ -101,10 +101,10 @@ Get the latest version from [**GitHub Releases**](https://github.com/berksemerci
 
 | Platform | Archive | Launch after extracting |
 | --- | --- | --- |
-| Windows x64 | `PC-Closer-v1.1.7-windows-amd64.zip` | Open `PC Closer.exe` |
-| Linux x64 | `PC-Closer-v1.1.7-linux-amd64.tar.gz` | Run `./install.sh` to add it to your applications menu with its icon, or run `./pc-closer` |
-| macOS Apple Silicon | `PC-Closer-v1.1.7-darwin-arm64.tar.gz` | Open `PC Closer.app` |
-| macOS Intel | `PC-Closer-v1.1.7-darwin-amd64.tar.gz` | Open `PC Closer.app` |
+| Windows x64 | `PC-Closer-v1.1.7-windows-x64.zip` | Open `PC Closer.exe` |
+| Linux x64 | `PC-Closer-v1.1.7-linux-x64.tar.gz` | Run `./install.sh` to add it to your applications menu with its icon, or run `./pc-closer` |
+| macOS Apple Silicon (M1 and later) | `PC-Closer-v1.1.7-macos-apple-silicon.tar.gz` | Open `PC Closer.app` |
+| macOS Intel | `PC-Closer-v1.1.7-macos-intel.tar.gz` | Open `PC Closer.app` |
 
 - **Linux** builds target Ubuntu 24.04 and compatible distributions with the desktop graphics libraries installed.
 - **macOS** builds are ad-hoc signed and not notarized, so Gatekeeper may block them on first launch. Right-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**.

@@ -24,7 +24,16 @@ try {
     if ($version -notmatch '^\d+\.\d+\.\d+$') {
         throw "Invalid package version: $version"
     }
-    $packageName = "PC-Closer-v$version-$targetOS-$targetArch"
+    # Archive names use the platform names people know, not Go's GOOS/GOARCH.
+    $platformNames = @{
+        'windows-amd64' = 'windows-x64'
+        'linux-amd64'   = 'linux-x64'
+        'darwin-amd64'  = 'macos-intel'
+        'darwin-arm64'  = 'macos-apple-silicon'
+    }
+    $platform = $platformNames["$targetOS-$targetArch"]
+    if (-not $platform) { throw "Unsupported desktop platform: $targetOS-$targetArch" }
+    $packageName = "PC-Closer-v$version-$platform"
     $extension = if ($targetOS -eq 'windows') { '.zip' } else { '.tar.gz' }
     $output = New-Item -ItemType Directory -Force -Path ([IO.Path]::GetFullPath($OutputDirectory, $project))
     $archive = Join-Path $output.FullName ($packageName + $extension)
@@ -87,7 +96,7 @@ try {
         }
 
         @(
-            "PC Closer $version - $targetOS/$targetArch"
+            "PC Closer $version - $platform"
             $instructions
             'The timer runs the selected power action when it reaches zero. Set PC_CLOSER_DRY_RUN=1 to test without running it.'
             'Settings and logs are stored in your user profile, so moving the program keeps them.'

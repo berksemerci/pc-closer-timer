@@ -149,3 +149,19 @@ func TestUpdateCheckReportsEachOutcome(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemTimeFormatFollowsTheComputer(t *testing.T) {
+	previous := systemUses12Hour
+	systemUses12Hour = func() bool { return true }
+	defer func() { systemUses12Hour = previous; clock12 = false }()
+	app := test.NewApp()
+	defer app.Quit()
+	d := New(app, nil)
+	if !d.uses12Hour() || d.clockIn.hour.maximum != 12 {
+		t.Fatal("the System time format did not follow a 12-hour computer")
+	}
+	d.changeSettings(func(s *Settings) { s.TimeFormat = timeFormat24 })
+	if d.uses12Hour() || d.clockIn.hour.maximum != 23 {
+		t.Fatal("choosing 24 h did not override the system setting")
+	}
+}

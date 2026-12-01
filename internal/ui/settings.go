@@ -89,8 +89,12 @@ type Services struct {
 	System12For func() bool // reads the system clock format
 }
 
+// systemUses12Hour reads the system clock format; tests replace it so they
+// do not depend on the machine's region settings.
+var systemUses12Hour = clockfmt.System12Hour
+
 func defaultServices() Services {
-	return Services{Version: packaging.Version(), Updates: update.NewChecker(), System12For: clockfmt.System12Hour}
+	return Services{Version: packaging.Version(), Updates: update.NewChecker(), System12For: systemUses12Hour}
 }
 
 // SetForceCloseHandler connects the force-close setting to the power service
