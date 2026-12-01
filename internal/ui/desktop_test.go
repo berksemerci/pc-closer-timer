@@ -102,7 +102,7 @@ func TestTimingControlsKeepSelectionAndGeometry(t *testing.T) {
 	test.Tap(plus)
 	test.Tap(plus)
 	minus.TypedKey(&fyne.KeyEvent{Name: fyne.KeySpace})
-	if d.minutes.value != 31 || d.minutes.digits.Text != "31" || plus.Size() != size || plus.emphasis != 0 || plus.animation != nil {
+	if d.minutes.value != 31 || d.minutes.digits.Text != "31" || plus.Size() != size || plus.emphasis != 0 || plus.animating {
 		t.Fatalf("step feedback changed geometry or failed to settle (minutes %d, size %v)", d.minutes.value, plus.Size())
 	}
 	d.minutes.setValue(59)

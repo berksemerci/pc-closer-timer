@@ -477,9 +477,9 @@ func (d *Desktop) cancelTimer() {
 	}
 	d.cancelled = true
 	d.hideDone()
-	d.setCancelledLook(true, action)
+	d.cancel.Disable()
 	origin := fyne.CurrentApp().Driver().AbsolutePositionForObject(d.cancel).Add(fyne.NewPos(d.cancel.Size().Width/2, d.cancel.Size().Height/2))
-	d.spread.play(origin, d.window.Canvas().Size(), nil)
+	d.spread.play(origin, d.window.Canvas().Size(), func() { d.setCancelledLook(true, action) })
 	d.stopAfter = after(1900*time.Millisecond, func() {
 		d.slideTo(0)
 		d.spread.fade(450*time.Millisecond, func() {
@@ -555,26 +555,24 @@ func (d *Desktop) showDone(action timer.Action) {
 	d.doneSince = time.Now()
 	doing := T(actionName(action) + " (doing)")
 	d.doneText.Text = doing + "…"
+	d.doneSpinner.Hide()
 	d.doneLayer.Show()
 	d.doneStops = append(d.doneStops, animate(700*time.Millisecond, fyne.AnimationEaseOut, func(progress float32) {
 		d.doneWash.StartColor = withAlpha(doneGray, uint8(float32(doneGray.A)*progress))
 		d.doneWash.EndColor = withAlpha(doneDeep, uint8(float32(doneDeep.A)*progress))
 		d.doneWash.Refresh()
-		d.doneText.Color = withAlpha(white, uint8(235*progress))
+		// The message appears once the gray covers the countdown.
+		d.doneText.Color = withAlpha(white, uint8(235*revealAfter(progress, .5)))
 		d.doneText.Refresh()
+		if progress >= .5 {
+			d.doneSpinner.Show()
+		}
 	}))
 	d.doneSpinner.start()
-	if animationsEnabled() {
-		ellipsis := fyne.NewAnimation(1200*time.Millisecond, func(progress float32) {
-			dots := min(3, int(progress*4))
-			d.doneText.Text = doing + strings.Repeat(".", dots)
-			d.doneText.Refresh()
-		})
-		ellipsis.Curve = fyne.AnimationLinear
-		ellipsis.RepeatCount = fyne.AnimationRepeatForever
-		ellipsis.Start()
-		d.doneStops = append(d.doneStops, ellipsis.Stop)
-	}
+	d.doneStops = append(d.doneStops, loop(1200*time.Millisecond, func(progress float32) {
+		d.doneText.Text = doing + strings.Repeat(".", min(3, int(progress*4)))
+		d.doneText.Refresh()
+	}))
 }
 
 func (d *Desktop) hideDone() {

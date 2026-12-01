@@ -22,27 +22,28 @@ var animationsEnabled = func() bool {
 	return app != nil && app.Settings().ShowAnimations()
 }
 
-// animate runs tick from 0 to 1 over the duration on the Fyne main thread.
-// Without animations, tick(1) runs at once. The returned stop function is
-// safe to call more than once.
-func animate(duration time.Duration, curve fyne.AnimationCurve, tick func(float32)) (stop func()) {
-	if !animationsEnabled() || duration <= 0 {
-		tick(1)
-		return func() {}
-	}
+// motion runs animations and delayed steps. The app uses Fyne's animation
+// loop; the screenshot generator swaps in a virtual clock to record frames.
+type motion interface {
+	animate(duration time.Duration, curve fyne.AnimationCurve, repeat bool, tick func(float32)) (stop func())
+	after(delay time.Duration, fn func()) (cancel func())
+}
+
+var motionDriver motion = fyneMotion{}
+
+type fyneMotion struct{}
+
+func (fyneMotion) animate(duration time.Duration, curve fyne.AnimationCurve, repeat bool, tick func(float32)) func() {
 	animation := fyne.NewAnimation(duration, tick)
 	animation.Curve = curve
+	if repeat {
+		animation.RepeatCount = fyne.AnimationRepeatForever
+	}
 	animation.Start()
 	return animation.Stop
 }
 
-// after runs fn on the main thread after a delay, or at once without
-// animations. The returned function cancels it.
-func after(delay time.Duration, fn func()) (cancel func()) {
-	if !animationsEnabled() {
-		fn()
-		return func() {}
-	}
+func (fyneMotion) after(delay time.Duration, fn func()) func() {
 	stopped := false
 	timer := time.AfterFunc(delay, func() {
 		fyne.Do(func() {
@@ -55,6 +56,42 @@ func after(delay time.Duration, fn func()) (cancel func()) {
 		stopped = true
 		timer.Stop()
 	}
+}
+
+// animate runs tick from 0 to 1 over the duration on the Fyne main thread.
+// Without animations, tick(1) runs at once. The returned stop function is
+// safe to call more than once.
+func animate(duration time.Duration, curve fyne.AnimationCurve, tick func(float32)) (stop func()) {
+	if !animationsEnabled() || duration <= 0 {
+		tick(1)
+		return func() {}
+	}
+	return motionDriver.animate(duration, curve, false, tick)
+}
+
+// loop repeats a linear animation until stopped. Without animations it does
+// nothing.
+func loop(duration time.Duration, tick func(float32)) (stop func()) {
+	if !animationsEnabled() {
+		return func() {}
+	}
+	return motionDriver.animate(duration, fyne.AnimationLinear, true, tick)
+}
+
+// after runs fn on the main thread after a delay, or at once without
+// animations. The returned function cancels it.
+func after(delay time.Duration, fn func()) (cancel func()) {
+	if !animationsEnabled() {
+		fn()
+		return func() {}
+	}
+	return motionDriver.after(delay, fn)
+}
+
+// revealAfter maps an animation's progress to a later, shorter fade, so
+// text appears only once the backdrop behind it has mostly faded in.
+func revealAfter(progress, start float32) float32 {
+	return max(0, min(1, (progress-start)/(1-start)))
 }
 
 func lerp(from, to, progress float32) float32 { return from + (to-from)*progress }
@@ -366,18 +403,14 @@ func (s *spinner) CreateRenderer() fyne.WidgetRenderer {
 // start spins until stop. Without animations it stays still.
 func (s *spinner) start() {
 	s.halt()
-	if !animationsEnabled() || s.arc == nil {
+	if s.arc == nil {
 		return
 	}
-	animation := fyne.NewAnimation(900*time.Millisecond, func(progress float32) {
+	s.stop = loop(900*time.Millisecond, func(progress float32) {
 		s.arc.StartAngle = 360 * progress
 		s.arc.EndAngle = s.arc.StartAngle + 90
 		s.arc.Refresh()
 	})
-	animation.Curve = fyne.AnimationLinear
-	animation.RepeatCount = fyne.AnimationRepeatForever
-	animation.Start()
-	s.stop = animation.Stop
 }
 
 func (s *spinner) halt() {
@@ -438,8 +471,10 @@ func newSpreadEffect() *spreadEffect {
 	return e
 }
 
-// play spreads from origin across an area of the given size.
-func (e *spreadEffect) play(origin fyne.Position, area fyne.Size, done func()) {
+// play spreads from origin across an area of the given size. covered runs
+// once the red reaches most of the area, so white text can switch on over
+// red rather than over the light background.
+func (e *spreadEffect) play(origin fyne.Position, area fyne.Size, covered func()) {
 	e.reset()
 	radius := float32(math.Hypot(
 		float64(max(origin.X, area.Width-origin.X)),
@@ -448,16 +483,18 @@ func (e *spreadEffect) play(origin fyne.Position, area fyne.Size, done func()) {
 	e.gradient.Resize(area)
 	e.gradient.Move(fyne.NewPos(0, 0))
 	e.circle.Show()
+	notified := false
 	e.stop = animate(600*time.Millisecond, fyne.AnimationEaseOut, func(progress float32) {
 		r := radius * progress
 		e.circle.Resize(fyne.NewSquareSize(r * 2))
 		e.circle.Move(origin.SubtractXY(r, r))
+		if progress >= .8 && !notified && covered != nil {
+			notified = true
+			covered()
+		}
 		if progress >= 1 {
 			e.gradient.Show()
 			e.circle.Hide()
-			if done != nil {
-				done()
-			}
 		}
 	})
 }

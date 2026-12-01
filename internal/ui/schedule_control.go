@@ -39,7 +39,8 @@ type scheduleControl struct {
 	hovered        bool
 	focused        bool
 	emphasis       float32
-	animation      *fyne.Animation
+	stopAnimation  func()
+	animating      bool // an emphasis animation is in progress
 	// light draws the control in white, for the red and gray overlays.
 	light bool
 }
@@ -146,30 +147,23 @@ func (c *scheduleControl) setSelected(selected, animate bool) {
 }
 
 func (c *scheduleControl) animateTo(target float32) {
-	if c.animation != nil {
-		c.animation.Stop()
-		c.animation = nil
+	if c.stopAnimation != nil {
+		c.stopAnimation()
+		c.stopAnimation = nil
 	}
 	start := c.emphasis
-	if start == target || !animationsEnabled() {
-		c.emphasis = target
+	if start == target {
 		c.Refresh()
 		return
 	}
-	var animation *fyne.Animation
-	animation = fyne.NewAnimation(140*time.Millisecond, func(progress float32) {
-		if c.animation != animation {
-			return
-		}
+	c.animating = true
+	c.stopAnimation = animate(140*time.Millisecond, fyne.AnimationEaseOut, func(progress float32) {
 		c.emphasis = start + (target-start)*progress
 		c.Refresh()
-		if progress == 1 {
-			c.animation = nil
+		if progress >= 1 {
+			c.animating = false
 		}
 	})
-	animation.Curve = fyne.AnimationEaseOut
-	c.animation = animation
-	animation.Start()
 }
 
 func (c *scheduleControl) CreateRenderer() fyne.WidgetRenderer {
