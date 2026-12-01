@@ -17,9 +17,11 @@ func TestChronoRunsOneShotTask(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Chrono works in whole seconds, so the task can fire up to a second
+	// late; allow extra time for slow CI machines and the race detector.
 	select {
 	case <-fired:
-	case <-time.After(time.Second):
+	case <-time.After(3 * time.Second):
 		t.Fatal("scheduled task did not fire")
 	}
 }
