@@ -68,7 +68,7 @@ func TestViewsFitShorterWindows(t *testing.T) {
 	assertFits("final warning", d.window, fullWidth, fullHeight)
 	assertFits("compact warning", d.compactWindow, compactWidth, compactHeight)
 
-	d.refresh(timer.Snapshot{Phase: timer.PhaseIdle, Error: "Native power actions are disabled."})
+	d.refresh(timer.Snapshot{Phase: timer.PhaseIdle, Error: "Dry-run mode is on (PC_CLOSER_DRY_RUN=1), so the power action was not run."})
 	assertFits("compact error", d.compactWindow, compactWidth, compactHeight)
 }
 
@@ -295,7 +295,7 @@ func TestTitleControlsAlignAndAboutFitsWithoutScroll(t *testing.T) {
 			return
 		}
 		switch control.accessibleName {
-		case "Widget", "About", "Minimize to system tray", "Quit and cancel any scheduled action":
+		case "Widget", "Settings", "About", "Minimize to system tray", "Quit and cancel any scheduled action":
 			found++
 			if position := app.Driver().AbsolutePositionForObject(control); position.Y != 6 || control.Size().Height != 30 {
 				t.Errorf("%s is not aligned with the title controls: position %v, size %v",
@@ -303,8 +303,8 @@ func TestTitleControlsAlignAndAboutFitsWithoutScroll(t *testing.T) {
 			}
 		}
 	})
-	if found != 4 {
-		t.Fatalf("expected four aligned title controls, found %d", found)
+	if found != 5 {
+		t.Fatalf("expected five aligned title controls, found %d", found)
 	}
 
 	d.showAbout()

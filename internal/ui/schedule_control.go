@@ -61,7 +61,7 @@ func (c *scheduleControl) FocusLost() {
 
 func (c *scheduleControl) AccessibilityLabel() string {
 	if c.selected {
-		return c.accessibleName + ", selected"
+		return Tf("%s, selected", c.accessibleName)
 	}
 	return c.accessibleName
 }
@@ -184,7 +184,7 @@ func (r *scheduleControlRenderer) Refresh() {
 	r.label.Text = c.Text
 	r.label.Color = muted
 	if c.timeDisplay {
-		r.back.FillColor, r.back.StrokeColor, r.label.Color = darkBackground(), line, ink
+		r.back.FillColor, r.back.StrokeColor, r.label.Color = backgroundColor(), line, ink
 	}
 	if c.hovered {
 		r.back.FillColor = surface

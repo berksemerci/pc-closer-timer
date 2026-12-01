@@ -38,17 +38,18 @@ func TestDefaultServiceNeverRunsCommand(t *testing.T) {
 	}
 }
 
-func TestEnvironmentRequiresExactOptIn(t *testing.T) {
+func TestEnvironmentEnablesUnlessExactDryRun(t *testing.T) {
 	for _, test := range []struct {
 		value string
 		want  bool
 	}{
-		{value: "", want: false},
-		{value: "true", want: false},
-		{value: "1", want: true},
+		{value: "", want: true},
+		{value: "0", want: true},
+		{value: "true", want: true},
+		{value: "1", want: false},
 	} {
 		t.Run(test.value, func(t *testing.T) {
-			t.Setenv(enableEnvironmentVariable, test.value)
+			t.Setenv(dryRunEnvironmentVariable, test.value)
 			if got := NewFromEnvironment().enabled; got != test.want {
 				t.Fatalf("enabled = %v, want %v", got, test.want)
 			}
@@ -59,7 +60,7 @@ func TestEnvironmentRequiresExactOptIn(t *testing.T) {
 func TestEnabledServiceUsesFixedAllowlist(t *testing.T) {
 	for _, action := range []timer.Action{timer.ActionShutdown, timer.ActionRestart, timer.ActionSleep} {
 		t.Run(string(action), func(t *testing.T) {
-			want, err := commandFor(action)
+			want, err := commandFor(action, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -99,5 +100,28 @@ func TestRunnerFailureIsWrapped(t *testing.T) {
 	err := service.Execute(context.Background(), timer.ActionSleep)
 	if !errors.Is(err, want) {
 		t.Fatalf("Execute() error = %v, want wrapped %v", err, want)
+	}
+}
+
+func TestForceCloseChangesOnlyShutdownAndRestart(t *testing.T) {
+	for _, action := range []timer.Action{timer.ActionShutdown, timer.ActionRestart, timer.ActionSleep} {
+		t.Run(string(action), func(t *testing.T) {
+			normal, err := commandFor(action, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			runner := &fakeRunner{}
+			service := &Service{enabled: true, runner: runner}
+			service.SetForceClose(true)
+			if err := service.Execute(context.Background(), action); err != nil {
+				t.Fatal(err)
+			}
+			got := runner.calls[0]
+			changed := got.name != normal.name || !reflect.DeepEqual(got.args, normal.args)
+			want := ForceCloseSupported && action != timer.ActionSleep
+			if changed != want {
+				t.Fatalf("force changed command = %v, want %v (%#v)", changed, want, got)
+			}
+		})
 	}
 }

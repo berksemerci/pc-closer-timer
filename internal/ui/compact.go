@@ -23,19 +23,28 @@ type compactWidget struct {
 	meter    *meterLayout
 }
 
+// buildCompact creates the widget window, or rebuilds its content in the
+// active language and theme when it already exists.
 func (d *Desktop) buildCompact() {
-	window := createWindow(d.app, "PC Closer · Widget")
-	window.SetFixedSize(true)
-	window.SetPadded(false)
-	if native, ok := window.(desktop.Window); ok {
-		native.RequestAlwaysOnTop()
+	window := d.compactWindow
+	if window == nil {
+		window = createWindow(d.app, "")
+		window.SetFixedSize(true)
+		window.SetPadded(false)
+		if native, ok := window.(desktop.Window); ok {
+			native.RequestAlwaysOnTop()
+		}
+		window.Resize(fyne.NewSize(compactWidth, compactHeight))
+		window.CenterOnScreen()
+		window.SetCloseIntercept(d.quit)
 	}
+	window.SetTitle(T("PC Closer · Widget"))
 
 	view := &compactWidget{
-		status: textLine("Ready", 12, muted, false),
+		status: textLine(T("Ready"), 12, muted, false),
 		digits: textLine("00:00:00", sizeWidgetClock, ink, true),
-		cancel: newScheduleControl("■", "Cancel timer", false, d.cancelTimer),
-		full:   newScheduleControl("↗", "Open full view", false, d.toggleCompact),
+		cancel: newScheduleControl("■", T("Cancel timer"), false, d.cancelTimer),
+		full:   newScheduleControl("↗", T("Open full view"), false, d.toggleCompact),
 		fill:   canvas.NewRectangle(accent),
 		meter:  &meterLayout{},
 	}
@@ -56,9 +65,6 @@ func (d *Desktop) buildCompact() {
 		container.NewCenter(container.NewStack(statusSpace, view.status)))
 	content := container.NewBorder(nil, view.progress, nil, nil, row)
 	window.SetContent(container.NewStack(background(), inset(content, 3, 8)))
-	window.Resize(fyne.NewSize(compactWidth, compactHeight))
-	window.CenterOnScreen()
-	window.SetCloseIntercept(d.quit)
 	d.compactWindow, d.widgetView = window, view
 }
 
@@ -67,31 +73,31 @@ func (c *compactWidget) refresh(snapshot timer.Snapshot, digits string, fraction
 		c.digits.Text = digits
 		c.digits.Refresh()
 	}
-	status := "Ready"
+	status := T("Ready")
 	statusColor, shade := color.Color(muted), color.Color(accent)
 	switch snapshot.Phase {
 	case timer.PhaseRunning:
 		status = actionHeading(snapshot.Action)
 		statusColor = ink
 	case timer.PhaseWarning:
-		status = "Soon"
+		status = T("Soon")
 		statusColor, shade = amber, amber
 	case timer.PhaseComplete:
-		status = "Started"
+		status = T("Started")
 		statusColor = ink
 	}
 	if snapshot.Active() || snapshot.Phase == timer.PhaseComplete {
 		if snapshot.Phase == timer.PhaseComplete {
-			c.cancel.setCaption("✓", "Dismiss timer")
+			c.cancel.setCaption("✓", T("Dismiss timer"))
 		} else {
-			c.cancel.setCaption("■", "Cancel timer")
+			c.cancel.setCaption("■", T("Cancel timer"))
 		}
 		c.cancel.Show()
 	} else {
 		c.cancel.Hide()
 	}
 	if snapshot.Error != "" {
-		status = "Unavailable"
+		status = T("Unavailable")
 		statusColor = theme.ErrorColor()
 	}
 	if c.status.Text != status || c.status.Color != statusColor {

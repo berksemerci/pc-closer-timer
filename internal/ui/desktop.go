@@ -29,11 +29,16 @@ type Desktop struct {
 	window fyne.Window
 	engine *timer.Engine
 
-	cancelUpdates context.CancelFunc
-	closing       bool
-	compact       bool
-	compactWindow fyne.Window
-	aboutWindow   fyne.Window
+	cancelUpdates  context.CancelFunc
+	closing        bool
+	compact        bool
+	compactWindow  fyne.Window
+	aboutWindow    fyne.Window
+	settingsWindow fyne.Window
+
+	settings Settings
+	services Services
+	updates  updateState
 
 	action      timer.Action
 	mode        timer.Mode
@@ -43,6 +48,7 @@ type Desktop struct {
 	seconds     *numberStepper
 	clockHour   int
 	clockMinute int
+	duration    [3]int // hours, minutes, seconds kept across rebuilds
 	clock       *scheduleControl
 	durationBox *fyne.Container
 	clockBox    *fyne.Container
@@ -68,7 +74,12 @@ func New(app fyne.App, engine *timer.Engine) *Desktop {
 	window.CenterOnScreen()
 	window.SetPadded(false)
 
-	d := &Desktop{app: app, window: window, engine: engine}
+	d := &Desktop{app: app, window: window, engine: engine, services: defaultServices()}
+	d.settings = loadSettings(app.Preferences())
+	d.applyAppearance()
+	d.action, d.mode = timer.ActionShutdown, timer.ModeDuration
+	d.duration = [3]int{1, 30, 0}
+	d.clockHour, d.clockMinute = 23, 30
 	d.build()
 	d.configureTray()
 	window.SetCloseIntercept(d.quit)
@@ -79,6 +90,9 @@ func (d *Desktop) Run() {
 	ctx, cancel := context.WithCancel(context.Background())
 	d.cancelUpdates = cancel
 	go d.updateLoop(ctx)
+	if d.settings.CheckUpdates {
+		d.checkForUpdates(true)
+	}
 	showRoundedWindow(d.window)
 	d.app.Run()
 }
@@ -90,31 +104,30 @@ func (d *Desktop) Close() {
 }
 
 func (d *Desktop) build() {
-	widgetToggle := newToolbarControl("Widget", theme.ViewRestoreIcon(), d.toggleCompact)
-	about := newToolbarControl("About", theme.InfoIcon(), d.showAbout)
+	widgetToggle := newToolbarControl(T("Widget"), theme.ViewRestoreIcon(), d.toggleCompact)
+	settings := newToolbarControl(T("Settings"), theme.SettingsIcon(), d.showSettings)
+	about := newToolbarControl(T("About"), theme.InfoIcon(), d.showAbout)
 	header := container.New(layout.NewCustomPaddedVBoxLayout(4),
-		inset(d.titleBar(d.window, "PC Closer", widgetToggle, about), 0, 14),
+		inset(d.titleBar(d.window, "PC Closer", widgetToggle, settings, about), 0, 14),
 		rule(),
 	)
-	d.action = timer.ActionShutdown
-	d.startButton = widget.NewButtonWithIcon("Schedule shutdown", theme.NavigateNextIcon(), d.start)
+	d.startButton = widget.NewButtonWithIcon("", theme.NavigateNextIcon(), d.start)
 	d.startButton.Importance = widget.HighImportance
 	actions := d.actionCards()
 
-	d.hours = newNumberStepper("Hours", 1, 99, d.refreshEstimate)
-	d.minutes = newNumberStepper("Minutes", 30, 59, d.refreshEstimate)
-	d.seconds = newNumberStepper("Seconds", 0, 59, d.refreshEstimate)
+	d.hours = newNumberStepper("Hours", d.duration[0], 99, d.refreshEstimate)
+	d.minutes = newNumberStepper("Minutes", d.duration[1], 59, d.refreshEstimate)
+	d.seconds = newNumberStepper("Seconds", d.duration[2], 59, d.refreshEstimate)
 	d.durationBox = container.NewGridWithColumns(3,
 		d.hours.content, d.minutes.content, d.seconds.content,
 	)
-	d.clockHour, d.clockMinute = 23, 30
-	d.clock = newScheduleControl("23:30", "Choose local time, 23:30", false, d.openClockPicker)
+	clockLabel := fmt.Sprintf("%02d:%02d", d.clockHour, d.clockMinute)
+	d.clock = newScheduleControl(clockLabel, Tf("Choose local time, %s", clockLabel), false, d.openClockPicker)
 	d.clock.timeDisplay = true
 	d.clockBox = container.NewBorder(nil, nil, container.NewCenter(container.NewHBox(
-		container.NewCenter(textLine("Local time (24h)", sizeBody, muted, true)),
+		container.NewCenter(textLine(T("Local time (24h)"), sizeBody, muted, true)),
 		d.clock,
 	)), nil)
-	d.clockBox.Hide()
 
 	d.errorLabel = widget.NewLabel("")
 	d.errorLabel.Wrapping = fyne.TextWrapWord
@@ -124,12 +137,17 @@ func (d *Desktop) build() {
 	d.estimate.TextStyle.Bold = true
 	d.estimate.Wrapping = fyne.TextWrapWord
 	d.feedback = container.NewBorder(nil, nil,
-		container.NewCenter(textLine("Runs around", sizeCaption, muted, true)), nil, d.estimate)
+		container.NewCenter(textLine(T("Runs around"), sizeCaption, muted, true)), nil, d.estimate)
 	actionPane := container.NewVBox(
-		container.NewCenter(textLine("Power action", 18, ink, true)),
+		container.NewCenter(textLine(T("Power action"), 18, ink, true)),
 		actions,
 	)
 	modeSelector := d.modeSelector()
+	if d.mode == timer.ModeClock {
+		d.durationBox.Hide()
+	} else {
+		d.clockBox.Hide()
+	}
 	formSize := d.durationBox.MinSize().Max(d.clockBox.MinSize())
 	formSpace := canvas.NewRectangle(color.Transparent)
 	formSpace.SetMinSize(formSize)
@@ -144,8 +162,8 @@ func (d *Desktop) build() {
 	schedulePane := filledPanel(container.NewBorder(timing, footer, nil, nil), surface, line, scheduleTopInset, scheduleInset)
 	d.idleView = inset(container.NewBorder(nil, nil, inset(actionPane, 0, 4), nil, schedulePane), 7, 10)
 
-	d.statusLabel = copyLine("Waiting for the scheduled time.")
-	d.runningTitle = textLine("Timer scheduled", sizeSection, ink, true)
+	d.statusLabel = copyLine(T("Waiting for the scheduled time."))
+	d.runningTitle = textLine(T("Timer scheduled"), sizeSection, ink, true)
 	d.timeLabel = textLine("00:00:00", sizeCountdown, ink, true)
 	d.timeLabel.TextStyle.Monospace = true
 	d.targetLabel = widget.NewLabel("")
@@ -155,11 +173,11 @@ func (d *Desktop) build() {
 	track := canvas.NewArc(0, 360, .92, line)
 	d.progress = canvas.NewArc(0, 0, .92, accent)
 	ring := container.NewCenter(container.NewStack(ringSize, track, d.progress, container.NewCenter(container.NewVBox(
-		container.NewCenter(d.timeLabel), container.NewCenter(textLine("TIME REMAINING", sizeCaption, muted, true)),
+		container.NewCenter(d.timeLabel), container.NewCenter(textLine(T("TIME REMAINING"), sizeCaption, muted, true)),
 	))))
-	d.cancel = widget.NewButtonWithIcon("Cancel timer", theme.CancelIcon(), d.cancelTimer)
+	d.cancel = widget.NewButtonWithIcon(T("Cancel timer"), theme.CancelIcon(), d.cancelTimer)
 	summary := filledPanel(container.NewBorder(nil, d.cancel, nil, nil, container.NewVBox(
-		d.runningTitle, d.statusLabel, rule(), textLine("Scheduled for", sizeCaption, muted, true), d.targetLabel,
+		d.runningTitle, d.statusLabel, rule(), textLine(T("Scheduled for"), sizeCaption, muted, true), d.targetLabel,
 	)), surface, line, 8, 12)
 	d.runningView = inset(container.NewBorder(nil, nil, inset(ring, 0, 14), nil, summary), 7, 10)
 	d.runningView.Hide()
@@ -173,7 +191,7 @@ func (d *Desktop) configureTray() {
 		return
 	}
 	desktopApp.SetSystemTrayMenu(fyne.NewMenu("PC Closer",
-		fyne.NewMenuItem("Show PC Closer", func() {
+		fyne.NewMenuItem(T("Show PC Closer"), func() {
 			window := d.window
 			if d.compact {
 				window = d.compactWindow
@@ -181,16 +199,20 @@ func (d *Desktop) configureTray() {
 			showRoundedWindow(window)
 			window.RequestFocus()
 		}),
-		fyne.NewMenuItem("Quit", d.quit),
+		fyne.NewMenuItem(T("Quit"), d.quit),
 	))
-	desktopApp.SetSystemTrayWindow(d.window)
+	window := d.window
+	if d.compact && d.compactWindow != nil {
+		window = d.compactWindow
+	}
+	desktopApp.SetSystemTrayWindow(window)
 }
 
 func (d *Desktop) start() {
 	d.showError("")
 	snapshot, err := d.engine.Start(context.Background(), d.scheduleRequest())
 	if err != nil {
-		d.showError(err.Error())
+		d.showError(translateError(err.Error()))
 		return
 	}
 	d.refresh(snapshot)
@@ -208,9 +230,9 @@ func (d *Desktop) scheduleRequest() timer.Request {
 }
 
 func (d *Desktop) refreshEstimate() {
-	value := "Choose a delay greater than zero."
+	value := T("Choose a delay greater than zero.")
 	if target, err := d.scheduleRequest().TargetAt(time.Now()); err == nil {
-		value = target.Format("Mon, Jan 2 · 15:04")
+		value = formatTarget(target)
 	}
 	if d.estimate.Text != value {
 		d.estimate.SetText(value)
@@ -237,7 +259,7 @@ func (d *Desktop) updateLoop(ctx context.Context) {
 
 func (d *Desktop) refresh(snapshot timer.Snapshot) {
 	if snapshot.Error != "" {
-		d.showError(snapshot.Error)
+		d.showError(translateError(snapshot.Error))
 	}
 	result := formatDuration(snapshot.Remaining)
 	fraction := progressFraction(snapshot)
@@ -248,23 +270,23 @@ func (d *Desktop) refresh(snapshot timer.Snapshot) {
 			d.timeLabel.Text = result
 			d.timeLabel.Refresh()
 		}
-		d.targetLabel.SetText(snapshot.Target.Format("Mon, Jan 2 · 15:04"))
+		d.targetLabel.SetText(formatTarget(snapshot.Target))
 		d.progress.EndAngle = 360 * fraction
 		d.progress.FillColor = accent
-		action := actionHeading(snapshot.Action)
-		title := action + " scheduled"
-		description := "The action will start when the timer reaches zero."
-		button := "Cancel timer"
+		action := actionName(snapshot.Action)
+		title := T(action + " scheduled")
+		description := T("The action will start when the timer reaches zero.")
+		button := T("Cancel timer")
 		d.statusLabel.Importance = widget.LowImportance
 		if snapshot.Phase == timer.PhaseWarning {
-			title = action + " starts soon"
-			description = "Less than 10 seconds left. You can still cancel."
+			title = T(action + " starts soon")
+			description = T("Less than 10 seconds left. You can still cancel.")
 			d.statusLabel.Importance = widget.WarningImportance
 			d.progress.FillColor = amber
 		} else if snapshot.Phase == timer.PhaseComplete {
-			title = "Action started"
-			description = "The scheduled action was sent to your system."
-			button = "Done"
+			title = T("Action started")
+			description = T("The scheduled action was sent to your system.")
+			button = T("Done")
 		}
 		if d.runningTitle.Text != title {
 			d.runningTitle.Text = title
@@ -311,10 +333,10 @@ func (d *Desktop) showError(message string) {
 }
 
 func (d *Desktop) modeSelector() fyne.CanvasObject {
-	countdown := newScheduleControl("After a delay", "After a delay", true, nil)
-	clock := newScheduleControl("At a clock time", "At a clock time", true, nil)
-	countdown.setSelected(true, false)
-	d.mode = timer.ModeDuration
+	countdown := newScheduleControl(T("After a delay"), T("After a delay"), true, nil)
+	clock := newScheduleControl(T("At a clock time"), T("At a clock time"), true, nil)
+	countdown.setSelected(d.mode == timer.ModeDuration, false)
+	clock.setSelected(d.mode == timer.ModeClock, false)
 	d.refreshEstimate()
 	selectMode := func(mode timer.Mode) {
 		if d.mode == mode {
@@ -336,7 +358,7 @@ func (d *Desktop) modeSelector() fyne.CanvasObject {
 	}
 	countdown.OnTapped = func() { selectMode(timer.ModeDuration) }
 	clock.OnTapped = func() { selectMode(timer.ModeClock) }
-	track := canvas.NewRectangle(darkBackground())
+	track := canvas.NewRectangle(backgroundColor())
 	track.CornerRadius, track.StrokeColor, track.StrokeWidth = modeTrackRadius, line, 1
 	return container.NewStack(track, inset(container.NewGridWithColumns(2, countdown, clock), modeTrackInset, modeTrackInset))
 }
@@ -361,7 +383,7 @@ func (d *Desktop) toggleCompact() {
 }
 
 func background() fyne.CanvasObject {
-	return canvas.NewRectangle(darkBackground())
+	return canvas.NewRectangle(backgroundColor())
 }
 
 func formatDuration(value time.Duration) string {
@@ -373,4 +395,4 @@ func formatDuration(value time.Duration) string {
 	return fmt.Sprintf("%02d:%02d:%02d", seconds/3600, (seconds%3600)/60, seconds%60)
 }
 
-func darkBackground() color.Color { return color.NRGBA{R: 13, G: 21, B: 25, A: 255} }
+func backgroundColor() color.Color { return current.background }

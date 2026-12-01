@@ -31,8 +31,8 @@ func (d *Desktop) quit() {
 }
 
 func (d *Desktop) windowButtons(window fyne.Window) (*scheduleControl, *scheduleControl) {
-	minimize := newScheduleControl("−", "Minimize to system tray", false, window.Hide)
-	close := newScheduleControl("×", "Quit and cancel any scheduled action", false, d.quit)
+	minimize := newScheduleControl("−", T("Minimize to system tray"), false, window.Hide)
+	close := newScheduleControl("×", T("Quit and cancel any scheduled action"), false, d.quit)
 	return minimize, close
 }
 

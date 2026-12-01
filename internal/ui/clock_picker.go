@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -23,7 +24,7 @@ func newNumberStepper(label string, value, limit int, changed func()) *numberSte
 	field := &numberStepper{value: value, limit: limit}
 	field.digits = textLine(fmt.Sprintf("%02d", value), sizeNumeric, ink, true)
 	field.digits.TextStyle.Monospace = true
-	box := canvas.NewRectangle(darkBackground())
+	box := canvas.NewRectangle(backgroundColor())
 	box.CornerRadius, box.StrokeWidth, box.StrokeColor = 9, 1, line
 	box.SetMinSize(fyne.NewSize(48, 34))
 	field.readout = container.NewStack(box, container.NewCenter(field.digits))
@@ -32,11 +33,14 @@ func newNumberStepper(label string, value, limit int, changed func()) *numberSte
 			changed()
 		}
 	}
-	name := strings.ToLower(label)
-	down := newScheduleControl("−", "Decrease "+name, false, func() { step(-1) })
-	up := newScheduleControl("+", "Increase "+name, false, func() { step(1) })
+	name, heading := strings.ToLower(T(label)), strings.ToUpper(T(label))
+	if language == languageTurkish {
+		name, heading = strings.ToLowerSpecial(unicode.TurkishCase, T(label)), strings.ToUpperSpecial(unicode.TurkishCase, T(label))
+	}
+	down := newScheduleControl("−", Tf("Decrease %s", name), false, func() { step(-1) })
+	up := newScheduleControl("+", Tf("Increase %s", name), false, func() { step(1) })
 	field.content = container.NewVBox(
-		container.NewCenter(textLine(strings.ToUpper(label), 9, muted, true)),
+		container.NewCenter(textLine(heading, 9, muted, true)),
 		container.NewCenter(container.NewHBox(down, field.readout, up)),
 	)
 	return field
@@ -64,18 +68,18 @@ func (d *Desktop) newClockPicker() *widget.PopUp {
 	separator := container.NewCenter(textLine(":", sizeNumeric, muted, true))
 	counters := container.NewHBox(hour.content, separator, minute.content)
 	var popup *widget.PopUp
-	cancel := widget.NewButton("Cancel", func() { popup.Hide() })
-	apply := widget.NewButton("Use time", func() {
+	cancel := widget.NewButton(T("Cancel"), func() { popup.Hide() })
+	apply := widget.NewButton(T("Use time"), func() {
 		d.clockHour, d.clockMinute = hour.value, minute.value
 		label := fmt.Sprintf("%02d:%02d", hour.value, minute.value)
-		d.clock.setCaption(label, "Choose local time, "+label)
+		d.clock.setCaption(label, Tf("Choose local time, %s", label))
 		d.showError("")
 		d.refreshEstimate()
 		popup.Hide()
 	})
 	apply.Importance = widget.HighImportance
 	body := container.New(layout.NewCustomPaddedVBoxLayout(10),
-		textLine("Choose a time", sizeSection, ink, true),
+		textLine(T("Choose a time"), sizeSection, ink, true),
 		container.NewCenter(counters),
 		container.NewGridWithColumns(2, cancel, apply),
 	)

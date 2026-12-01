@@ -1,0 +1,170 @@
+package ui
+
+import (
+	"fmt"
+	"regexp"
+	"time"
+)
+
+const (
+	languageEnglish = "en"
+	languageTurkish = "tr"
+)
+
+// language is the active UI language. It only changes on the Fyne main
+// thread, together with a rebuild of every open view.
+var language = languageEnglish
+
+// T translates an English UI string into the active language. English text is
+// the key, so a missing translation falls back to English.
+func T(text string) string {
+	if language == languageTurkish {
+		if translated, ok := turkish[text]; ok {
+			return translated
+		}
+	}
+	return text
+}
+
+// Tf translates a format string and fills it in.
+func Tf(format string, args ...any) string { return fmt.Sprintf(T(format), args...) }
+
+var turkish = map[string]string{
+	// Title bar and tray
+	"Widget":                               "Mini",
+	"About":                                "Hakkında",
+	"Settings":                             "Ayarlar",
+	"Minimize to system tray":              "Sistem tepsisine küçült",
+	"Quit and cancel any scheduled action": "Çık ve zamanlanmış işlemi iptal et",
+	"Show PC Closer":                       "PC Closer'ı göster",
+	"Quit":                                 "Çık",
+	"PC Closer · Widget":                   "PC Closer · Mini",
+
+	// Actions
+	"Power action":            "Güç işlemi",
+	"Shut down":               "Kapat",
+	"Restart":                 "Yeniden başlat",
+	"Sleep":                   "Uyku",
+	"Power off this computer": "Bilgisayarı kapatır",
+	"Reboot this computer":    "Bilgisayarı yeniden başlatır",
+	"Keep your session open":  "Oturumunuz açık kalır",
+	"Schedule shutdown":       "Kapatmayı zamanla",
+	"Schedule restart":        "Yeniden başlatmayı zamanla",
+	"Schedule sleep":          "Uykuyu zamanla",
+	"%s, selected":            "%s, seçili",
+	"TIMER ACTIVE":            "ZAMANLAYICI ETKİN",
+
+	// Scheduling
+	"After a delay":                     "Süre sonunda",
+	"At a clock time":                   "Belirli saatte",
+	"Hours":                             "Saat",
+	"Minutes":                           "Dakika",
+	"Seconds":                           "Saniye",
+	"Decrease %s":                       "%s azalt",
+	"Increase %s":                       "%s artır",
+	"Local time (24h)":                  "Yerel saat (24 sa)",
+	"Choose local time, %s":             "Yerel saati seç, %s",
+	"Runs around":                       "Tahmini zaman",
+	"Choose a delay greater than zero.": "Sıfırdan büyük bir süre seçin.",
+	"Choose a time":                     "Saat seçin",
+	"Cancel":                            "İptal",
+	"Use time":                          "Saati kullan",
+
+	// Countdown
+	"Timer scheduled":                 "Zamanlayıcı kuruldu",
+	"Waiting for the scheduled time.": "Zamanlanan saat bekleniyor.",
+	"TIME REMAINING":                  "KALAN SÜRE",
+	"Scheduled for":                   "Zamanlanan saat",
+	"Cancel timer":                    "Zamanlayıcıyı iptal et",
+	"Shut down scheduled":             "Kapatma zamanlandı",
+	"Restart scheduled":               "Yeniden başlatma zamanlandı",
+	"Sleep scheduled":                 "Uyku zamanlandı",
+	"Shut down starts soon":           "Kapatma birazdan başlıyor",
+	"Restart starts soon":             "Yeniden başlatma başlıyor",
+	"Sleep starts soon":               "Uyku birazdan başlıyor",
+	"The action will start when the timer reaches zero.": "Sayaç sıfıra ulaştığında işlem başlar.",
+	"Less than 10 seconds left. You can still cancel.":   "10 saniyeden az kaldı. Hâlâ iptal edebilirsiniz.",
+	"Action started": "İşlem başlatıldı",
+	"The scheduled action was sent to your system.": "Zamanlanan işlem sisteminize gönderildi.",
+	"Done": "Tamam",
+
+	// Compact widget
+	"Ready":          "Hazır",
+	"Soon":           "Birazdan",
+	"Started":        "Başladı",
+	"Unavailable":    "Başarısız",
+	"Open full view": "Tam görünümü aç",
+	"Dismiss timer":  "Zamanlayıcıyı kapat",
+
+	// About
+	"About PC Closer":                   "PC Closer Hakkında",
+	"Close About":                       "Hakkında penceresini kapat",
+	"A desktop utility by Berk Semerci": "Berk Semerci tarafından geliştirilen bir masaüstü aracı",
+	"Schedule a shutdown, restart, or sleep. Follow it in the compact widget.":  "Kapatma, yeniden başlatma veya uyku zamanlayın. Mini görünümden takip edin.",
+	"Built with Go, Fyne, and Codnect":                                          "Go, Fyne ve Codnect ile geliştirildi",
+	"Codnect on GitHub":                                                         "GitHub'da Codnect",
+	"Procyon runs the app, Chrono schedules actions, and Logy handles logging.": "Procyon uygulamayı çalıştırır, Chrono işlemleri zamanlar, Logy kayıt tutar.",
+	"Legacy app languages: Rust, TypeScript, HTML, and CSS.":                    "Eski sürümün dilleri: Rust, TypeScript, HTML ve CSS.",
+	"Licenses": "Lisanslar",
+	"Project license: none published. Fyne: BSD 3-Clause.": "Proje lisansı: yayımlanmadı. Fyne: BSD 3-Clause.",
+	"Procyon: Apache 2.0. Chrono and Logy: MIT.":           "Procyon: Apache 2.0. Chrono ve Logy: MIT.",
+	"Inter and JetBrains Mono: SIL Open Font License 1.1.": "Inter ve JetBrains Mono: SIL Open Font License 1.1.",
+	"Support on Buy Me a Coffee":                           "Buy Me a Coffee ile destek olun",
+
+	// Settings
+	"Close Settings":                        "Ayarları kapat",
+	"Appearance":                            "Görünüm",
+	"Dark":                                  "Koyu",
+	"Light":                                 "Açık",
+	"Language":                              "Dil",
+	"Updates":                               "Güncellemeler",
+	"Version %s":                            "Sürüm %s",
+	"Check now":                             "Şimdi denetle",
+	"Checking…":                             "Denetleniyor…",
+	"You have the latest version.":          "En güncel sürümü kullanıyorsunuz.",
+	"Version %s is available.":              "%s sürümü yayımlandı.",
+	"Download":                              "İndir",
+	"Could not check for updates.":          "Güncellemeler denetlenemedi.",
+	"Check for updates when the app starts": "Uygulama açılırken güncellemeleri denetle",
+	"Power":                                 "Güç",
+	"Force close open apps":                 "Açık uygulamaları zorla kapat",
+	"Not available on this system.":         "Bu sistemde kullanılamaz.",
+	"Update available":                      "Güncelleme var",
+	"PC Closer %s is available. Open Settings to download it.":                                                           "PC Closer %s yayımlandı. İndirmek için Ayarlar'ı açın.",
+	"On shutdown or restart, apps that are still running are closed without waiting. Unsaved work in them will be lost.": "Kapatma veya yeniden başlatmada çalışan uygulamalar beklenmeden kapatılır. Kaydedilmemiş çalışmalar kaybolur.",
+
+	// Errors from the timer and power services
+	"Enter a delay greater than zero.":                                           "Sıfırdan büyük bir süre girin.",
+	"Dry-run mode is on (PC_CLOSER_DRY_RUN=1), so the power action was not run.": "Deneme modu açık (PC_CLOSER_DRY_RUN=1), bu yüzden güç işlemi çalıştırılmadı.",
+}
+
+var powerFailure = regexp.MustCompile(`^The system could not start the (shutdown|restart|sleep) \((.*)\)\. Check that your account is allowed to do this\.$`)
+
+var turkishActionNouns = map[string]string{"shutdown": "kapatma", "restart": "yeniden başlatma", "sleep": "uyku"}
+
+// translateError translates messages produced by the timer and power
+// services, which stay in English in logs.
+func translateError(message string) string {
+	if language != languageTurkish {
+		return message
+	}
+	if match := powerFailure.FindStringSubmatch(message); match != nil {
+		return fmt.Sprintf("Sistem %s işlemini başlatamadı (%s). Hesabınızın bu işleme izni olduğunu kontrol edin.",
+			turkishActionNouns[match[1]], match[2])
+	}
+	return T(message)
+}
+
+var (
+	turkishDays   = [...]string{"Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"}
+	turkishMonths = [...]string{"Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"}
+)
+
+// formatTarget formats a scheduled time, such as "Mon, Nov 30 · 22:00".
+func formatTarget(value time.Time) string {
+	if language == languageTurkish {
+		return fmt.Sprintf("%s, %d %s · %s", turkishDays[value.Weekday()], value.Day(),
+			turkishMonths[value.Month()-1], value.Format("15:04"))
+	}
+	return value.Format("Mon, Jan 2 · 15:04")
+}

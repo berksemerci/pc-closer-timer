@@ -85,7 +85,7 @@ try {
         @(
             "PC Closer $version - $targetOS/$targetArch"
             $instructions
-            'Native power actions are disabled by default.'
+            'The timer runs the selected power action when it reaches zero. Set PC_CLOSER_DRY_RUN=1 to test without running it.'
             'Third-party licenses are included in the licenses directory.'
         ) | Set-Content -LiteralPath (Join-Path $payload 'README.txt')
 

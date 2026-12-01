@@ -21,41 +21,58 @@ type actionOption struct {
 	tone   color.Color
 }
 
-var actionOptions = []actionOption{
-	{timer.ActionShutdown, "Shut down", "Power off this computer", "Schedule shutdown", accent},
-	{timer.ActionRestart, "Restart", "Reboot this computer", "Schedule restart", violet},
-	{timer.ActionSleep, "Sleep", "Keep your session open", "Schedule sleep", amber},
+// actionOptions returns the actions in the active language and palette.
+// Titles stay in English; translate them with T when displaying.
+func actionOptions() []actionOption {
+	return []actionOption{
+		{timer.ActionShutdown, "Shut down", "Power off this computer", "Schedule shutdown", accent},
+		{timer.ActionRestart, "Restart", "Reboot this computer", "Schedule restart", violet},
+		{timer.ActionSleep, "Sleep", "Keep your session open", "Schedule sleep", amber},
+	}
 }
 
-func actionHeading(action timer.Action) string {
-	for _, option := range actionOptions {
+// actionName returns the untranslated title of an action, such as "Shut down".
+func actionName(action timer.Action) string {
+	for _, option := range actionOptions() {
 		if option.action == action {
 			return option.title
 		}
 	}
-	return "TIMER ACTIVE"
+	return ""
+}
+
+func actionHeading(action timer.Action) string {
+	if name := actionName(action); name != "" {
+		return T(name)
+	}
+	return T("TIMER ACTIVE")
 }
 
 func (d *Desktop) actionCards() *fyne.Container {
+	options := actionOptions()
 	cards := container.NewVBox()
-	buttons := make([]*actionTile, len(actionOptions))
+	buttons := make([]*actionTile, len(options))
 	selectAction := func(index int) {
-		d.action = actionOptions[index].action
-		d.startButton.SetText(actionOptions[index].start)
+		d.action = options[index].action
+		d.startButton.SetText(T(options[index].start))
 		for i, button := range buttons {
 			button.selected = i == index
 			button.Refresh()
 		}
 	}
-	for i, option := range actionOptions {
+	initial := 0
+	for i, option := range options {
+		if option.action == d.action {
+			initial = i
+		}
 		button := &actionTile{option: option}
-		button.Text = option.title
+		button.Text = T(option.title)
 		button.OnTapped = func() { selectAction(i) }
 		button.ExtendBaseWidget(button)
 		buttons[i] = button
 		cards.Add(button)
 	}
-	selectAction(0)
+	selectAction(initial)
 	return cards
 }
 
@@ -82,9 +99,9 @@ func (t *actionTile) TypedKey(event *fyne.KeyEvent) {
 
 func (t *actionTile) AccessibilityLabel() string {
 	if t.selected {
-		return t.option.title + ", selected"
+		return Tf("%s, selected", T(t.option.title))
 	}
-	return t.option.title
+	return T(t.option.title)
 }
 
 func (t *actionTile) CreateRenderer() fyne.WidgetRenderer {
@@ -103,7 +120,7 @@ func (t *actionTile) CreateRenderer() fyne.WidgetRenderer {
 	marker.StrokeWidth = 1
 	marker.SetMinSize(fyne.NewSquareSize(8))
 	labels := container.New(layout.NewCustomPaddedVBoxLayout(2),
-		textLine(t.option.title, sizeCardTitle, ink, true), textLine(t.option.detail, sizeCaption, muted, false))
+		textLine(T(t.option.title), sizeCardTitle, ink, true), textLine(T(t.option.detail), sizeCaption, muted, false))
 	content := container.NewBorder(nil, nil, container.NewCenter(badge), container.NewCenter(marker),
 		labels)
 	stack := container.NewStack(background, inset(content, 5, 8))

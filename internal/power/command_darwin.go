@@ -8,7 +8,11 @@ import (
 	"github.com/berksemerci/pc-closer-timer/internal/timer"
 )
 
-func commandFor(action timer.Action) (nativeCommand, error) {
+// ForceCloseSupported is false: macOS lets apps ask to save their work, and
+// forcing past that would require administrator rights.
+const ForceCloseSupported = false
+
+func commandFor(action timer.Action, _ bool) (nativeCommand, error) {
 	const program = "osascript"
 	switch action {
 	case timer.ActionShutdown:

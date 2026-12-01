@@ -16,7 +16,7 @@ env:
   CGO_ENABLED: '1'
   CGO_CFLAGS: '-O1 -g'
   GOFLAGS: -mod=readonly
-  PC_CLOSER_ENABLE_POWER_ACTIONS: '0'
+  PC_CLOSER_DRY_RUN: '1'
 
 jobs:
   desktop:

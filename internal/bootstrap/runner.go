@@ -20,6 +20,7 @@ import (
 type Runner struct {
 	logger  *logging.Logger
 	engine  *timer.Engine
+	power   *power.Service
 	desktop *ui.Desktop
 }
 
@@ -29,18 +30,22 @@ func NewRunner() *Runner {
 	return &Runner{
 		logger: logging.New("pc-closer"),
 		engine: timer.NewEngine(timer.SystemClock{}, schedulerService, powerService),
+		power:  powerService,
 	}
 }
 
 func (r *Runner) Run(_ procyonruntime.Context, _ *procyonruntime.Args) error {
 	ctx := context.Background()
 	r.logger.Info(ctx, "starting Fyne desktop lifecycle")
-	r.logger.Warn(ctx, "native power actions remain disabled unless PC_CLOSER_ENABLE_POWER_ACTIONS=1")
+	if !r.power.Enabled() {
+		r.logger.Warn(ctx, "dry-run mode: native power actions are disabled by PC_CLOSER_DRY_RUN=1")
+	}
 
 	application := fyneapp.NewWithID("com.pccloser.timer")
 	application.SetIcon(assets.AppIcon)
 	application.Settings().SetTheme(ui.Theme())
 	r.desktop = ui.New(application, r.engine)
+	r.desktop.SetForceCloseHandler(r.power.SetForceClose)
 	r.desktop.Run()
 	r.logger.Info(ctx, "Fyne desktop lifecycle stopped")
 	return nil

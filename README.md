@@ -41,8 +41,12 @@ PC Closer turns your computer off, restarts it, or puts it to sleep at the momen
 - **Final warning** — the last 10 seconds turn amber, and you can still cancel.
 - **Compact widget** — a slim 320 × 52 bar that shows the remaining time, with cancel and restore buttons.
 - **System tray** — minimize to the tray and the timer keeps running. Restore or quit from the tray menu.
-- **Safe by design** — native power actions are disabled until you explicitly enable them (see [Power actions](#power-actions)), and closing the app cancels any pending action.
-- **Fully offline** — no network access and no HTTP listener. Inter and JetBrains Mono are embedded in the binary.
+- **Safe by design** — only fixed, allowlisted system commands are used, closing the app cancels any pending action, and a dry-run mode lets you test without running anything (see [Power actions](#power-actions)).
+- **Dark and light themes** — switch at any time in Settings. The choice is remembered.
+- **English and Turkish** — the whole interface, including dates and messages, is available in both languages. English is the default.
+- **Update check** — check GitHub Releases for a new version on demand, or automatically at startup.
+- **Force close** — optionally close apps that are still running instead of waiting for them on shutdown or restart (Windows and Linux).
+- **Offline first** — no network access unless you check for updates, and no HTTP listener. Inter and JetBrains Mono are embedded in the binary.
 - **Cross-platform** — native builds for Windows x64, Linux x64, macOS Apple Silicon, and macOS Intel.
 
 ## Screenshots
@@ -66,6 +70,17 @@ PC Closer turns your computer off, restarts it, or puts it to sleep at the momen
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/settings.png" alt="Settings window with theme, language, update and force close options"></td>
+    <td width="50%"><img src="docs/screenshots/main-light-tr.png" alt="Main window in the light theme and Turkish"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Settings</b> — theme, language, updates, and force close</sub></td>
+    <td align="center"><sub><b>Light theme in Turkish</b></sub></td>
+  </tr>
+</table>
+
 <p align="center">
   <img src="docs/screenshots/compact.png" alt="Compact countdown widget" width="480"><br>
   <sub><b>Compact widget</b> — keep an eye on the countdown without the full window</sub>
@@ -86,26 +101,47 @@ Get the latest version from [**GitHub Releases**](https://github.com/berksemerci
 - **macOS** builds are ad-hoc signed and not notarized, so Gatekeeper may block them on first launch. Right-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**.
 - **Development builds** are available as artifacts on successful [Go desktop builds](https://github.com/berksemerci/pc-closer-timer/actions/workflows/go-desktop.yml) runs (GitHub sign-in required, kept for 30 days).
 
+## Settings
+
+Open **Settings** from the title bar. Changes apply immediately, keep any running timer, and are saved for the next launch.
+
+| Setting | Options | Default |
+| --- | --- | --- |
+| Appearance | Dark or Light | Dark |
+| Language | English or Türkçe | English |
+| Updates | **Check now**, and *Check for updates when the app starts* | Off |
+| Force close open apps | On or off | Off |
+
+**Updates.** PC Closer only contacts the network when you click **Check now** or turn on the startup check. It reads the latest release from the GitHub API and, when a newer version exists, shows a download link to the release page. Nothing is downloaded or installed automatically.
+
+**Force close open apps.** Normally, apps can delay a shutdown or restart — for example, to ask you to save a document. With this option on, PC Closer closes them without waiting. Unsaved work in those apps will be lost. It does not affect sleep.
+
+| Platform | Force close behavior |
+| --- | --- |
+| Windows | Adds `/f` to `shutdown.exe`, which closes running apps without warning them |
+| Linux | Adds `-i` to `systemctl`, which ignores inhibitor locks held by apps |
+| macOS | Not available. macOS always lets apps ask to save, and forcing past that needs administrator rights |
+
 ## Power actions
 
-Native power actions are **disabled by default**, so you can try the app safely: it schedules and cancels timers, but nothing happens to your computer when the timer reaches zero.
+When the countdown reaches zero, PC Closer runs the selected action right away. Cancel the timer before then if you change your mind — the last 10 seconds are highlighted as a final warning.
 
-To enable real power actions on a computer you control, set `PC_CLOSER_ENABLE_POWER_ACTIONS=1` before launching:
+To try the app without touching your computer, start it in **dry-run mode** by setting `PC_CLOSER_DRY_RUN=1`. Timers schedule and count down as usual, but the action is skipped and the app shows a notice instead:
 
 ```powershell
 # Windows (PowerShell)
-$env:PC_CLOSER_ENABLE_POWER_ACTIONS = "1"; & ".\PC Closer.exe"
+$env:PC_CLOSER_DRY_RUN = "1"; & ".\PC Closer.exe"
 ```
 
 ```sh
 # Linux
-PC_CLOSER_ENABLE_POWER_ACTIONS=1 ./pc-closer
+PC_CLOSER_DRY_RUN=1 ./pc-closer
 
 # macOS
-PC_CLOSER_ENABLE_POWER_ACTIONS=1 "PC Closer.app/Contents/MacOS/pc-closer"
+PC_CLOSER_DRY_RUN=1 "PC Closer.app/Contents/MacOS/pc-closer"
 ```
 
-Each action maps to a fixed, allowlisted system command. Your operating system's permissions still apply.
+Each action maps to a fixed, allowlisted system command. Your operating system's permissions still apply. The commands below are the defaults; [Force close](#settings) adds a flag on Windows and Linux.
 
 | Action | Windows | Linux | macOS |
 | --- | --- | --- | --- |
@@ -162,9 +198,11 @@ cmd/pc-closer          Entry point: creates the Procyon application
 internal/bootstrap     Procyon runner that owns the Fyne event loop and app lifecycle
 internal/timer         Timer state machine: single source of truth, final warning, at-most-once execution
 internal/scheduler     Chrono adapter with exact-deadline precision and cancellation
-internal/power         Allowlisted native power commands behind build constraints
+internal/power         Allowlisted native power commands and force close, behind build constraints
+internal/update        GitHub Releases update check
 internal/logging       Logy-backed structured logger
-internal/ui            Fyne views: main window, compact widget, clock picker, About, theme
+internal/ui            Fyne views: main window, compact widget, clock picker, Settings, About, themes, translations
+packaging              Version number and platform packaging files
 assets                 App icon and embedded Inter / JetBrains Mono fonts
 ```
 
@@ -173,7 +211,7 @@ How it fits together:
 1. **Procyon** starts the application and registers a singleton runner. Its blocking `Run` method owns the Fyne main loop, and `Dispose` cancels everything cleanly on exit.
 2. The **timer engine** holds one immutable scheduled action with an absolute deadline. Each schedule gets a new generation, so stale callbacks are rejected and an action can run at most once.
 3. **Chrono** schedules the one-shot deadline. The adapter corrects Chrono's whole-second truncation so the action fires at the exact deadline, and a single cancellation handle stops both timers.
-4. **Logy** records lifecycle events. Power actions go through a typed, allowlisted service that stays in dry-run mode unless you enable it.
+4. **Logy** records lifecycle events. Power actions go through a typed, allowlisted service. Tests use fake services, and `PC_CLOSER_DRY_RUN=1` skips the action.
 
 ## Acknowledgements
 
