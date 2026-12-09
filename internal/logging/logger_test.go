@@ -1,6 +1,14 @@
 package logging
 
-import "testing"
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"go.codnect.io/logy"
+)
 
 func TestNewUsesStableDefaultName(t *testing.T) {
 	if got := New("").Name(); got != "pc-closer" {
@@ -11,5 +19,24 @@ func TestNewUsesStableDefaultName(t *testing.T) {
 func TestNewPreservesExplicitName(t *testing.T) {
 	if got := New("pc-closer.timer").Name(); got != "pc-closer.timer" {
 		t.Fatalf("logger name = %q", got)
+	}
+}
+
+func TestConfigureFileWritesToTheFolder(t *testing.T) {
+	dir := t.TempDir()
+	if err := ConfigureFile(dir); err != nil {
+		t.Fatal(err)
+	}
+	New("pc-closer.test").Info(context.Background(), "hello {}", "file")
+	data, err := os.ReadFile(filepath.Join(dir, FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "hello file") {
+		t.Fatalf("log file does not contain the message: %q", data)
+	}
+	// Close the file before the test removes its folder.
+	if err := logy.LoadConfig(logy.DefaultConfig()); err != nil {
+		t.Fatal(err)
 	}
 }

@@ -42,7 +42,7 @@ func (d *Desktop) showAbout() {
 	licenses := glassPanel(container.New(layout.NewCustomPaddedVBoxLayout(3),
 		textLine(T("Licenses"), sizeCardTitle, current.ink, true),
 		note(T("Project license: none published. Fyne: BSD 3-Clause.")),
-		note(T("Procyon: Apache 2.0. Chrono and Logy: MIT.")),
+		note(T("Procyon and Logy: Apache 2.0. Chrono: MIT.")),
 		note(T("Allo and Geist Mono: SIL Open Font License 1.1.")),
 	), 16, 10, 14)
 	content := container.New(layout.NewCustomPaddedVBoxLayout(10),

@@ -10,8 +10,8 @@ A small, native desktop timer for Windows, Linux, and macOS, written in Go.
 
 [![Go desktop builds](https://github.com/berksemerci/pc-closer-timer/actions/workflows/go-desktop.yml/badge.svg)](https://github.com/berksemerci/pc-closer-timer/actions/workflows/go-desktop.yml)
 [![Latest release](https://img.shields.io/github/v/release/berksemerci/pc-closer-timer?label=release&color=2563eb)](https://github.com/berksemerci/pc-closer-timer/releases/latest)
-![Version](https://img.shields.io/badge/version-1.1.7-0d9488)
-![Go](https://img.shields.io/badge/Go-1.25%2B-00ADD8?logo=go&logoColor=white)
+![Version](https://img.shields.io/badge/version-1.1.8-0d9488)
+![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)
 ![Fyne](https://img.shields.io/badge/UI-Fyne%20v2.8-5c6bc0)
 ![Built with Codnect](https://img.shields.io/badge/built%20with-Codnect-111827)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-555)
@@ -157,10 +157,10 @@ Get the latest version from [**GitHub Releases**](https://github.com/berksemerci
 
 | Platform | Archive | After extracting |
 | --- | --- | --- |
-| Windows x64 | `PC-Closer-v1.1.7-windows-x64.zip` | Open `PC Closer.exe` |
-| Linux x64 | `PC-Closer-v1.1.7-linux-x64.tar.gz` | Run `./install.sh` to add PC Closer to your applications menu, or run `./pc-closer` |
-| macOS Apple Silicon (M1 and later) | `PC-Closer-v1.1.7-macos-apple-silicon.tar.gz` | Open `PC Closer.app` |
-| macOS Intel | `PC-Closer-v1.1.7-macos-intel.tar.gz` | Open `PC Closer.app` |
+| Windows x64 | `PC-Closer-v1.1.8-windows-x64.zip` | Open `PC Closer.exe` |
+| Linux x64 | `PC-Closer-v1.1.8-linux-x64.tar.gz` | Run `./install.sh` to add PC Closer to your applications menu, or run `./pc-closer` |
+| macOS Apple Silicon (M1 and later) | `PC-Closer-v1.1.8-macos-apple-silicon.tar.gz` | Open `PC Closer.app` |
+| macOS Intel | `PC-Closer-v1.1.8-macos-intel.tar.gz` | Open `PC Closer.app` |
 
 - **Linux** builds target Ubuntu 24.04 and compatible distributions with the desktop graphics libraries installed. `install.sh` installs for your user only: the program in `~/.local/bin`, plus the icon and menu entry.
 - **macOS** builds are ad-hoc signed and not notarized, so Gatekeeper may block the first launch. Right-click the app and choose **Open**, or allow it in **System Settings → Privacy & Security**.
@@ -189,7 +189,7 @@ Open **Settings** from the title bar. Changes apply at once, keep a running time
 | Linux | Adds `-i` to `systemctl`, ignoring inhibitor locks held by apps |
 | macOS | Not available: macOS always lets apps ask to save, and forcing past that needs administrator rights |
 
-**Where things are saved.** Settings and logs stay in your user profile, not next to the program.
+**Where things are saved.** Settings and logs stay in your user profile, not next to the program. The log file rolls over at 1 MB and the three most recent old logs are kept, so the folder stays small.
 
 | | Windows | macOS | Linux |
 | --- | --- | --- | --- |
@@ -228,7 +228,7 @@ PC_CLOSER_DRY_RUN=1 "PC Closer.app/Contents/MacOS/pc-closer"
 
 **Requirements**
 
-- Go 1.25 or newer
+- Go 1.27 or newer
 - The [Fyne prerequisites](https://docs.fyne.io/started/quick/) for your platform:
   - **Windows:** a C compiler such as MinGW-w64 on `PATH`
   - **macOS:** Xcode command-line tools
@@ -285,7 +285,7 @@ internal/scheduler     Chrono adapter with exact-deadline precision and cancella
 internal/power         Allowlisted native power commands and force close, behind build constraints
 internal/update        GitHub Releases update check
 internal/clockfmt      Reads whether the system uses a 12- or 24-hour clock
-internal/logging       Logy-backed logger that writes to the user's log folder
+internal/logging       Logy-backed logger that writes rotating log files to the user's log folder
 internal/ui            Fyne views, widget, time fields, Settings, About, themes, effects, translations
 packaging              Version number, icons, and per-platform packaging files
 assets                 In-app logo, line icons, and the embedded Allo and Geist Mono fonts
@@ -305,7 +305,7 @@ PC Closer would not exist in its current form without the open-source work of [*
 | --- | --- | --- |
 | [**Procyon**](https://github.com/codnect/procyon) by [@codnect](https://github.com/codnect) (`go.codnect.io/procyon`) | Application framework: component registration, lifecycle, and clean shutdown | Apache 2.0 |
 | [**Chrono**](https://github.com/codnect/chrono) by [@codnect](https://github.com/codnect) (`codnect.io/chrono`) | Task scheduler for the one-shot power action deadline | MIT |
-| [**Logy**](https://github.com/codnect/logy) by [@codnect](https://github.com/codnect) (`codnect.io/logy`) | Fast, structured logging | MIT |
+| [**Logy**](https://github.com/codnect/logy) by [@codnect](https://github.com/codnect) (`go.codnect.io/logy`) | Structured logging with rotating log files. Procyon still bundles Logy 1.0.2 (MIT) for its own messages. | Apache 2.0 |
 | [**Tag**](https://github.com/codnect/tag) by [@codnect](https://github.com/codnect) (`codnect.io/tag`) | Declarative struct tag parsing, used through the Codnect stack | Apache 2.0 |
 
 Thanks also to:
@@ -321,6 +321,7 @@ Font license notices are in [`assets/fonts`](assets/fonts).
 
 | Version | Highlights |
 | --- | --- |
+| **1.1.8** | Moves to the rewritten Logy (`go.codnect.io/logy`): log files now rotate at 1 MB and keep three backups. Requires Go 1.27 to build. No visible changes in the app. |
 | **1.1.7** | New design: light and dark themes with gradients and translucent cards, the Allo typeface, and a new app icon. Typed time entry, 12- and 24-hour clocks, Turkish, Settings (updates, force close, widget on start), animated cancel and finish states, logs in the user's folder, and clearer archive names. |
 | **1.0.0** | Full rewrite in Go with Fyne and Codnect: one native binary per platform. |
 | Tauri | The first version, built with Tauri, Rust, React, and TypeScript. Its source remains in `src/` and `src-tauri/`; see the [original README](https://github.com/berksemerci/pc-closer-timer/blob/c64c83347f7fe832bcb5e3f5dc983c390a2d9cd8/README.md). |

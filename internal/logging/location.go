@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"codnect.io/logy"
+	"go.codnect.io/logy"
 )
 
 // FileName is the log file written inside Dir.
@@ -46,28 +46,27 @@ func Dir() (string, error) {
 	return "", errors.New("no user folder for logs")
 }
 
-// ConfigureFile sends log output to FileName in dir as well as the console.
+// Rotation keeps the log folder small: the file rolls over at MaxLogSize and
+// the newest LogBackups old files are kept.
+const (
+	MaxLogSize = "1MB"
+	LogBackups = 3
+)
+
+// ConfigureFile sends log output to FileName in dir as well as the console,
+// rotating the file by size.
 func ConfigureFile(dir string) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	return logy.LoadConfig(&logy.Config{
-		Level:    logy.LevelInfo,
-		Handlers: logy.Handlers{logy.ConsoleHandlerName, logy.FileHandlerName},
-		Console: &logy.ConsoleConfig{
-			Enabled: true,
-			Target:  logy.TargetStdout,
-			Format:  logy.DefaultTextFormat,
-			Level:   logy.LevelInfo,
-			Json:    &logy.JsonConfig{},
-		},
-		File: &logy.FileConfig{
-			Enabled: true,
-			Name:    FileName,
-			Path:    dir,
-			Format:  logy.DefaultTextFormat,
-			Level:   logy.LevelInfo,
-			Json:    &logy.JsonConfig{},
-		},
-	})
+	cfg := logy.DefaultConfig()
+	cfg.Level = logy.LevelInfo
+	file := logy.DefaultFileOptions()
+	file.Enabled = true
+	file.FileName = FileName
+	file.FilePath = dir
+	file.Level = logy.LevelInfo
+	file.Rotation = logy.Rotation{Enabled: true, MaxFileSize: MaxLogSize, MaxBackupIndex: LogBackups}
+	cfg.Handlers[logy.FileHandlerName] = file
+	return logy.LoadConfig(cfg)
 }

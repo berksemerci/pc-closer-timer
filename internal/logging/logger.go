@@ -3,7 +3,7 @@ package logging
 import (
 	"context"
 
-	"codnect.io/logy"
+	"go.codnect.io/logy"
 )
 
 // Logger is the application's small logging boundary. Keeping Logy behind it
@@ -20,19 +20,19 @@ func New(name string) *Logger {
 }
 
 func (l *Logger) Info(ctx context.Context, message string, args ...any) {
-	l.delegate.I(ctx, message, args...)
+	l.delegate.InfoContext(ctx, message, args...)
 }
 
 func (l *Logger) Warn(ctx context.Context, message string, args ...any) {
-	l.delegate.W(ctx, message, args...)
+	l.delegate.WarnContext(ctx, message, args...)
 }
 
 func (l *Logger) Error(ctx context.Context, message string, args ...any) {
-	l.delegate.E(ctx, message, args...)
+	l.delegate.ErrorContext(ctx, message, args...)
 }
 
 func (l *Logger) Debug(ctx context.Context, message string, args ...any) {
-	l.delegate.D(ctx, message, args...)
+	l.delegate.DebugContext(ctx, message, args...)
 }
 
 func (l *Logger) Name() string {

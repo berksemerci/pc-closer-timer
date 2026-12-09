@@ -142,7 +142,7 @@ var turkish = map[string]string{
 	"Legacy app languages: Rust, TypeScript, HTML, and CSS.":                    "Eski sürümün dilleri: Rust, TypeScript, HTML ve CSS.",
 	"Licenses": "Lisanslar",
 	"Project license: none published. Fyne: BSD 3-Clause.": "Proje lisansı: yayımlanmadı. Fyne: BSD 3-Clause.",
-	"Procyon: Apache 2.0. Chrono and Logy: MIT.":           "Procyon: Apache 2.0. Chrono ve Logy: MIT.",
+	"Procyon and Logy: Apache 2.0. Chrono: MIT.":           "Procyon ve Logy: Apache 2.0. Chrono: MIT.",
 	"Support on Buy Me a Coffee":                           "Buy Me a Coffee ile destek olun",
 
 	// Redesign
