@@ -104,13 +104,6 @@ func (c *scheduleControl) AccessibilityLabel() string {
 	return c.accessibleName
 }
 
-func (c *scheduleControl) setCaption(label, accessibleName string) {
-	if c.Text != label || c.accessibleName != accessibleName {
-		c.Text, c.accessibleName = label, accessibleName
-		c.Refresh()
-	}
-}
-
 func (c *scheduleControl) TypedKey(event *fyne.KeyEvent) {
 	if event.Name == fyne.KeyReturn || event.Name == fyne.KeySpace {
 		c.Tapped(nil)

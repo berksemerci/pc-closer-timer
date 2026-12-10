@@ -24,7 +24,6 @@ const (
 	fullHeight    = 256
 	compactWidth  = 350
 	compactHeight = 52
-	titleHeight   = 42
 
 	ringSize = 168
 	// completeTimeout returns to the main screen when a finished action did

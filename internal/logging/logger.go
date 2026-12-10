@@ -31,10 +31,6 @@ func (l *Logger) Error(ctx context.Context, message string, args ...any) {
 	l.delegate.ErrorContext(ctx, message, args...)
 }
 
-func (l *Logger) Debug(ctx context.Context, message string, args ...any) {
-	l.delegate.DebugContext(ctx, message, args...)
-}
-
 func (l *Logger) Name() string {
 	return l.delegate.Name()
 }

@@ -230,12 +230,6 @@ func brandLogo(size float32) *canvas.Image {
 	return logo
 }
 
-func rule() fyne.CanvasObject {
-	divider := canvas.NewRectangle(current.fieldStroke)
-	divider.SetMinSize(fyne.NewSize(1, 1))
-	return divider
-}
-
 // glassPanel is a translucent card with a hairline border and a soft shadow.
 func glassPanel(content fyne.CanvasObject, radius, vertical, horizontal float32) *fyne.Container {
 	card := canvas.NewRectangle(current.panel)
@@ -243,15 +237,6 @@ func glassPanel(content fyne.CanvasObject, radius, vertical, horizontal float32)
 	card.StrokeColor = current.panelStroke
 	card.StrokeWidth = 1
 	card.Shadow = canvas.Shadow{Color: current.shadow, BlurRadius: 22, Offset: fyne.NewPos(0, 8), Variant: canvas.DropShadow}
-	return container.NewStack(card, inset(content, vertical, horizontal))
-}
-
-// filledPanel keeps an opaque card for popups.
-func filledPanel(content fyne.CanvasObject, fill, border color.Color, vertical, horizontal float32) fyne.CanvasObject {
-	card := canvas.NewRectangle(fill)
-	card.CornerRadius = radiusPanel
-	card.StrokeColor = border
-	card.StrokeWidth = 1
 	return container.NewStack(card, inset(content, vertical, horizontal))
 }
 
@@ -263,8 +248,6 @@ func background() fyne.CanvasObject {
 	glowB := canvas.NewRadialGradient(current.glowB, withAlpha(current.glowB, 0))
 	return container.NewStack(base, container.New(&glowLayout{}, glowA, glowB))
 }
-
-func backgroundColor() color.Color { return current.bgStart }
 
 // glowLayout places the first glow above the top-left corner and the second
 // below the bottom-right corner, so only their soft edges show.

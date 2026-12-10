@@ -1,10 +1,9 @@
 //go:build screenshots
 
-// Renders the README screenshots and animation frames with Fyne's test
-// driver. Run it, then compose the final images:
+// Renders the README screenshots and animations with Fyne's test driver and
+// writes the finished images to docs/screenshots:
 //
 //	go test -tags screenshots -run TestScreenshots ./internal/ui
-//	python scripts/readme-images.py
 //
 // Raw captures go to $PC_CLOSER_SHOTS (default: a pc-closer-shots folder in
 // the system temp directory).
@@ -377,4 +376,7 @@ func TestScreenshots(t *testing.T) {
 	sc.close()
 
 	t.Logf("captures written to %s", dir)
+	if err := composeReadmeImages(dir, filepath.Join("..", "..", "docs", "screenshots")); err != nil {
+		t.Fatal(err)
+	}
 }

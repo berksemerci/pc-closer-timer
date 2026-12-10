@@ -265,15 +265,12 @@ Tests use fake power services and never shut down the machine. CI runs them and 
 
 **App icon and screenshots**
 
-- `python scripts/make-icon.py` draws the app icon and writes the `.ico`, `.icns`, and `.png` files in `packaging/icons`, plus the in-app logo. After changing the icon or `packaging/VERSION`, run `scripts/windows-resource.ps1` to update the icon and version linked into the Windows executable.
-- The README images are generated from the app itself. Render the screens and animation frames, then compose them:
+- `go run ./tools/mkicon` draws the app icon and writes the `.ico`, `.icns`, and `.png` files in `packaging/icons`, plus the in-app logo. After changing the icon or `packaging/VERSION`, run `scripts/windows-resource.ps1` to update the icon and version linked into the Windows executable.
+- The README images are generated from the app itself. This renders every screen and animation and writes the finished images, GIFs included, to `docs/screenshots`:
 
   ```sh
-  go test -tags screenshots -run TestScreenshots ./internal/ui
-  python scripts/readme-images.py
+  go test -tags screenshots -run TestScreenshots -timeout 20m ./internal/ui
   ```
-
-  Both scripts need Pillow (`pip install pillow`).
 
 ## Architecture
 
@@ -289,7 +286,11 @@ internal/logging       Logy-backed logger that writes rotating log files to the 
 internal/ui            Fyne views, widget, time fields, Settings, About, themes, effects, translations
 packaging              Version number, icons, and per-platform packaging files
 assets                 In-app logo, line icons, and the embedded Allo and Geist Mono fonts
+tools/mkicon           Draws the app icon in every format
+scripts                Release packaging and the Windows icon resource
 ```
+
+PC Closer is written in Go. The only other code is platform glue: PowerShell scripts for packaging and the Windows resource, and a shell script that installs the Linux build.
 
 1. **Procyon** starts the application and registers a singleton runner. Its blocking `Run` method owns the Fyne main loop, and `Dispose` cancels everything cleanly on exit.
 2. The **timer engine** holds one immutable scheduled action with an absolute deadline. Each schedule gets a new generation, so stale callbacks are rejected and an action runs at most once.
@@ -324,7 +325,7 @@ Font license notices are in [`assets/fonts`](assets/fonts).
 | **1.1.8** | Moves to the rewritten Logy (`go.codnect.io/logy`): log files now rotate at 1 MB and keep three backups. Requires Go 1.27 to build. No visible changes in the app. |
 | **1.1.7** | New design: light and dark themes with gradients and translucent cards, the Allo typeface, and a new app icon. Typed time entry, 12- and 24-hour clocks, Turkish, Settings (updates, force close, widget on start), animated cancel and finish states, logs in the user's folder, and clearer archive names. |
 | **1.0.0** | Full rewrite in Go with Fyne and Codnect: one native binary per platform. |
-| Tauri | The first version, built with Tauri, Rust, React, and TypeScript. Its source remains in `src/` and `src-tauri/`; see the [original README](https://github.com/berksemerci/pc-closer-timer/blob/c64c83347f7fe832bcb5e3f5dc983c390a2d9cd8/README.md). |
+| Tauri | The first version, built with Tauri, Rust, React, and TypeScript. Its source is no longer in the repository but stays in the git history; see the [original README](https://github.com/berksemerci/pc-closer-timer/blob/c64c83347f7fe832bcb5e3f5dc983c390a2d9cd8/README.md). |
 
 ## Support
 

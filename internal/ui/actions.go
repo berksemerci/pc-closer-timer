@@ -53,13 +53,6 @@ func actionName(action timer.Action) string {
 	return ""
 }
 
-func actionHeading(action timer.Action) string {
-	if name := actionName(action); name != "" {
-		return T(name)
-	}
-	return T("TIMER ACTIVE")
-}
-
 func (d *Desktop) actionCards() *fyne.Container {
 	options := actionOptions()
 	cards := container.New(layout.NewCustomPaddedVBoxLayout(6))

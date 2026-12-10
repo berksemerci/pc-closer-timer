@@ -44,11 +44,6 @@ func New() *Service {
 	return &Service{runner: execRunner{}}
 }
 
-// NewEnabled returns a service allowed to execute native power actions.
-func NewEnabled() *Service {
-	return &Service{enabled: true, runner: execRunner{}}
-}
-
 // NewFromEnvironment returns the production service. Native actions are
 // enabled unless PC_CLOSER_DRY_RUN is exactly "1".
 func NewFromEnvironment() *Service {
